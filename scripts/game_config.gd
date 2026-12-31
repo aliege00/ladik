@@ -12,7 +12,8 @@ const WALK_SPEED := 3.5          # m/s
 const GRAVITY := 9.8
 const PITCH_LIMIT := 1.4835      # yaklaşık 85 derece
 const START_PITCH := -0.08
-const SPAWN_POSITION := Vector3(0.0, 0.05, 0.0)
+# Başlangıç: Gaziler Cd. üzerinde, merkezin batısı (zemin yüksekliği data/ladik_area.json'dan).
+const SPAWN_POSITION := Vector3(-18.0, -0.06, 6.0)
 
 # --- Dokunmatik kontroller ---
 const STICK_RADIUS := 96.0        # görüntü alanı koordinatı (1280x720 taban)
@@ -85,8 +86,18 @@ const HEAT_MAX := 100.0
 const HEAT_START := 100.0
 const HEAT_GAIN_NEAR_STOVE := 4.0  # yanan soba yanında saniyede kazanç
 
+# --- Kasaba (Aşama 3) ---
+const AREA_HALF := 125.0              # 250 x 250 m Ladik alanı (binalar, yollar)
+const BUILDING_DEFAULT_HEIGHT := 6.5 # OSM'de height/levels yoksa bina yüksekliği (m)
+const BUILDING_BASE_SINK := 0.6      # duvarların zemine gömülen kısmı (m, eğim için)
+const ROOF_GABLE_RATIO := 0.3        # beşik çatı yüksekliği = kısa kenar * oran
+const ROOF_GABLE_MIN := 0.8
+const ROOF_GABLE_MAX := 2.2
+const ROAD_OFFSET := 0.07            # yolların zeminin üstüne kaydırılması (m)
+
 # --- Soba ---
-const STOVE_POSITION := Vector3(2.0, 0.0, -3.5)
+# Soba, merkeze en yakın binanın (batı duvarı) yanında, başlangıç noktasına 3.6 m.
+const STOVE_POSITION := Vector3(-15.0, -0.05, 2.0)
 const STOVE_INTERACT_RANGE := 3.2    # "Yak" düğmesi bu mesafede görünür (m)
 const STOVE_WOOD_START := 3          # başlangıçtaki odun sayısı (Aşama 4'te envanter)
 const STOVE_BURN_SECONDS_PER_WOOD := 45.0

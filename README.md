@@ -4,11 +4,23 @@ Samsun / Ladik'ta karlı kış hayatta kalma oyunu. Godot **4.8-stable**, GDScri
 
 - Plan ve aşama durumu: [PLAN.md](PLAN.md)
 
-## Şu anki durum: Aşama 2
+## Şu anki durum: Aşama 3
 
-Düz karlı zemin, birinci şahıs yürüme, dokunmatik joystick ve kamera; kar, sis (Açık / Karlı / Tipi), vücut ısısı, odunla yanan soba ve "Donarak öldün" ekranı.
+Ladik merkezinden 250 x 250 m gerçek alan: Copernicus DEM'den eğimli karlı arazi, OpenStreetMap binaları (taban izinden kodla yükseltilmiş, çatılı, çarpışmalı) ve yollar; birinci şahıs yürüme, dokunmatik joystick ve kamera; kar, sis (Açık / Karlı / Tipi), vücut ısısı, odunla yanan soba (bir binanın yanında) ve "Donarak öldün" ekranı.
 
 Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
+
+## Ladik alanı (Aşama 3)
+
+- **Merkez:** 40.9135 K, 35.8950 D (Ladik, Samsun — ilçe merkezi). Kutu: 250 x 250 m (40.91238–40.91462 K, 35.89351–35.89649 D).
+- **Binalar:** 51 (OpenStreetMap). Hepsinin türü `building=yes`, `height` veya `building:levels` etiketi yok → hepsine 6,5 m varsayılan yükseklik. 4 köşeli 42 bina beşik çatılı, diğer 9 bina düz çatılı.
+- **Yollar:** 17 parça (Gaziler Cd., Anadolu Cd., Erdem/Leylak/Zambak/Orkide/Terminal/Yonca Sokak + isimsiz sokaklar).
+- **Su:** 250 m kutu içinde OSM'de su yok (en yakın dere ~290 m doğuda).
+- **Yükseklik:** Copernicus DEM GLO-30 (N40/E035). Merkez 916,3 m; alanda kuzey −6,8 m, güney +5,4 m (merkeze göre). Zemin ağı görüş için 500 x 500 m (aynı DEM), oynanabilir alan 250 x 250 m.
+- **Başlangıç / soba:** başlangıç (-18, 6) Gaziler Cd. üzerinde; soba (-15, 2), merkeze en yakın binanın batı duvarının 2,55 m yanında.
+- **Veriyi yeniden üretmek (isteğe bağlı):** `pip install --user --break-system-packages numpy tifffile imagecodecs` → `python3 tools/build_ladik_area.py` → `data/ladik_area.json` (OSM Overpass + Copernicus DEM indirir). Oyun internet istemez.
+
+## Kontroller
 
 ## Kontroller
 
@@ -19,6 +31,7 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 | İki parmak aynı anda | Yürü + dön birlikte |
 | Sağ üstteki "Hava" düğmesi | Hava durumunu değiştirir: Açık → Karlı → Tipi |
 | Sobanın yanında "Yak" düğmesi | 1 odun harcar, soba 45 saniye yanar |
+| Sol alttaki yazı | Atıf: "© OpenStreetMap katkıcıları • Yükseklik: Copernicus DEM" |
 | Ölüm ekranında "Yeniden Başla" | Isı, odun, soba ve konumu başlangıca döndürür |
 | PC'de fare | Sol tuş + sürükle: sol yarı joystick, sağ yarı kamera; düğmeler normal tıklanır |
 
@@ -27,7 +40,7 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 - **Vücut ısısı** 0–100 arası, 100'de başlar. Dışarıda düşer: Açık −0.25/sn, Karlı −0.6/sn, Tipi −1.5/sn.
 - Yanan sobanın 3.2 m yakınında ısı saniyede 4 artar.
 - Isı 0 olunca "Donarak öldün" ekranı çıkar; "Yeniden Başla" ile oyun başa döner.
-- **Soba:** başlangıçta 3 odun var. Her "Yak" 1 odun harcar; soba 45 saniye yanar (en fazla 135 saniye yakıt birikir). Soba başlangıçta oyuncunun sağ ilerisindedir (2 m sağ, 3.5 m ileri).
+- **Soba:** başlangıçta 3 odun var. Her "Yak" 1 odun harcar; soba 45 saniye yanar (en fazla 135 saniye yakıt birikir). Soba başlangıçta bir binanın batı duvarının yanındadır; başlangıçtan 5 m uzaktadır.
 - **Sis ve kamera:** `fog_density = 3 / fog_far` ve `kamera far = 3 / fog_density`. Açık 220 m, Karlı 110 m, Tipi 45 m görüş. Sis rengi gökyüzünün ufuk rengiyle aynıdır.
 
 ## Projeyi açma
@@ -46,6 +59,7 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 
 ## Veri kaynakları ve atıf
 
-- Harita: © OpenStreetMap katkıcıları (ODbL) — Aşama 3'te eklenecek.
-- Yükseklik: Copernicus DEM — Aşama 3'te eklenecek.
+- Harita verileri (binalar, yollar, su): **© OpenStreetMap katkıcıları** (Open Database License — ODbL). Veri Overpass API ile 2026-12-31'de alındı. https://www.openstreetmap.org/copyright
+- Yükseklik verileri: **Copernicus DEM GLO-30** (© Copernicus DEM; ESA/Airbus, AWS Open Data üzerinden: https://copernicus-dem-30m.s3.amazonaws.com).
+- Atıf oyun içinde sol altta her zaman görünür.
 - Google Maps verisi kullanılmaz.

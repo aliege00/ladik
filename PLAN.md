@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama 2 kodlandı — telefonda test ve onay bekleniyor.** (Aşama 1 kabul edildi.)
+> Durum: **Aşama 3 kodlandı — telefonda test ve onay bekleniyor.** (Aşama 1 ve Aşama 2 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -52,7 +52,7 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Kabul:** joystick parmakla birlikte hareket ediyor, bırakınca yürüme duruyor, kamera takılmıyor, FPS ~30.
 
 ### Aşama 2 — Kar, sis, vücut ısısı, soba
-**Durum: kodlandı, headless test geçti, telefon testi bekliyor.**
+**Durum: tamamlandı (kullanıcı onayı).**
 - **Yapılan:**
   - **Tek ayar dosyası:** `scripts/game_config.gd` (`GameConfig`) — oyuncu hızı, dokunma hassasiyeti, hava ön ayarları, kar, ısı ve soba değerlerinin hepsi burada.
   - **Kar:** `GPUParticles3D` (`Snow`), oyuncuyu izleyen 20x20 m kutu (oyuncunun 9 m üstünde doğar). Kutu başına tane: **Açık 300, Karlı 424, Tipi 600**. Rüzgâr ve düşüş hızı hava durumuna göre değişir. Parçacıklar dünyada kalır (`local_coords=false`), kutu oyuncuyla birlikte hareket eder.
@@ -67,9 +67,23 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Kabul:** kar ve sis üç hava durumunda da görünür ve tutarlı; ısı dışarıda düşer, tipide daha hızlı düşer, yanan soba yanında yükselir; ısı 0'da ölüm ekranı ve yeniden başlatma çalışır; soba odunla yanar, süresi bitince söner.
 
 ### Aşama 3 — 250 x 250 m gerçek Ladik alanı: arazi + OSM binaları
-- **Yapılacak:** Ladik merkezinden 250x250 m kutu → Overpass'tan binalar, yollar, su, ağaç noktaları; Copernicus DEM'den yükseklik → arazi ağı; bina taban izleri kodla yükseltilir + çatı (beşik/düz) eklenir; `height` / `building:levels` etiketleri kullanılır, yoksa türüne göre makul yükseklik; yollar ve kar dokusu.
-- **Telefonda test:** tanıdık Ladik binaları yerinde mi, arazi eğimi doğru mu, binaların çatısı var mı.
-- **Kabul:** 30 FPS civarı, bina içine girilmiyor (çarpışma var), atıf menüde/README'de.
+**Durum: kodlandı, headless test geçti (50 kontrol), telefon testi bekliyor.**
+- **Seçilen alan:** merkez **40.9135 K, 35.8950 D** (Ladik, Samsun — ilçe merkezi; kaynak: Nominatim, "Ladik, Samsun"). 250 x 250 m kutu: 40.91238–40.91462 K, 35.89351–35.89649 D. Merkezde Ladik Otogarı (OSM 428469707) ve Gaziler Cd. / Anadolu Cd. var. Zemin yüksekliği merkezde **916,3 m** (Copernicus DEM).
+- **Veri kaynakları (indirildi, uydurma yok):**
+  - OpenStreetMap / Overpass API (2026-12-31): binalar (51 adet, taban izleri), yollar (17 yol parçası: Gaziler Cd., Anadolu Cd., Erdem/Leylak/Zambak/Orkide/Terminal/Yonca Sokak ve isimsiz sokaklar).
+  - Copernicus DEM GLO-30, kutu N40 / E035 (`Copernicus_DSM_COG_10_N40_00_E035_00_DEM.tif`): 1" (~23–30 m) yükseklik ızgarası.
+  - **OSM'de eksik olanlar:** hiçbir binada `height` veya `building:levels` etiketi yok ve hepsinin türü `building=yes` (ayrıntısız). Bu yüzden tüm binalara varsayılan **6,5 m** yükseklik uygulanır (`GameConfig.BUILDING_DEFAULT_HEIGHT`). 250 m kutuda OSM'de **su yok** (en yakın dere ~290 m doğuda); veri dosyasında `water` boş.
+- **Yapılan:**
+  - `tools/build_ladik_area.py`: Overpass + Copernicus DEM indirir (veya önbellekten okur) → `data/ladik_area.json` (71 KB): merkez, atıf, 500 x 500 m zemin yükseklik ızgarası (5 m adım, 101x101; oynanabilir alan 250 x 250 m, dıştaki 125 m sadece ufuk için aynı DEM'den), 51 bina taban izi, 17 yol.
+  - `scripts/terrain.gd`: DEM'den zemin ağı (`ArrayMesh`, karlı beyaz) + `HeightMapShape3D` çarpışması (5 m ölçek) + `height_at(x, z)`.
+  - `scripts/town.gd`: binalar OSM taban izinden kodla yükseltilir; 4 köşeli 42 bina **beşik çatı** (karla kaplı, mahya uzun kenara paralel), diğer 9 bina **düz çatı**; duvarlar 6 renk arasında değişir; her binaya dışbükey prizma çarpışması (`StaticBody3D` + `ConvexPolygonShape3D`); yollar arazi yüksekliğine +0,07 m serilir (genişlik: ikincil 7 m, üçüncül 6 m, sokak 5 m). Binalar tek ağ (2 çizim çağrısı), yollar tek ağ → mobil için az çizim.
+  - **Soba** merkeze en yakın binanın (OSM 1166117764) batı duvarının 2,55 m yanına taşındı: **(-15, 2)**, başlangıç noktası **(-18, 6)** (Gaziler Cd. üzerinde). Başlangıçta soba 5 m uzakta (etkileşim menzili 3,2 m), yürüyüp yaklaşınca "Yak" çıkar.
+  - **Atıf:** ekranın sol altında her zaman görünen "© OpenStreetMap katkıcıları • Yükseklik: Copernicus DEM" yazısı (`UI/AttributionLabel`, metin veri dosyasından gelir). README'de de var.
+  - Kar, sis, hava döngüsü, vücut ısısı, soba, ölüm ve yeniden başlama aynen çalışır (test edildi). Çalışma dalı artık **main** (PR açılmıyor). `asama-2` etiketi Aşama 2 sonu commit'ine (91858cb) kondu.
+- **Doğrulama (Godot 4.8-stable headless, 50 kontrol geçti):** merkez/ızgarа; 51 bina, 17 yol; zemin ağı 500x500 m ve eğimli (güney +5,4 m, kuzey −6,8 m); zemin çarpışması `height_at` ile uyumlu (fark 0,000 m); bina duvarına ve çatısına ışın çarpıyor (duvar x=−12,48; çatı y=6,14); bina/yol/çatı ağları; 51 çarpışma gövdesi; oyuncu zeminde duruyor; soba zeminde, bina içinde değil, duvara 2,55 m; atıf yazısı; Tipi sis/far/renk; kar kutusu takibi; tipide ısı −1,5/sn; "Yak" düğmesi, 1 odun, 45 sn yanma, ateş/ışık/parıltı; soba yanında +4/sn; sönme; donma ekranı; "Yeniden Başla" sıfırlama; arazide yürüme (2,62 m / 0,75 sn).
+- **Doğrulanamayanlar:** görüntü (bu ortamda ekran/GPU yok): arazinin, binaların, çatıların, yolların nasıl göründüğü; binanın içine yürüyerek girilemediği (yalnız ışın testi var); telefonda gerçek dokunma; telefonda FPS; APK derleme. 4 köşeli olmayan binaların düz çatı triangülasyonu yalnız çarpışma/örnek testleriyle doğrulandı, görsel olarak bakılmadı.
+- **Telefonda test:** oyun açılır → başlangıçta bir cadde üzerindesin, sağ önünde bir binanın yanında soba → etrafta binalar, çatılar (karla kaplı), yollar görünür → binaların içinden geçmeye çalış → geçemezsin → zeminde hafif eğim var (kuzeye doğru iner) → bir binanın köşesinde çökme/eğrilik var mı bak → sobanın yanına yürü, "Yak" → ateş/ışık çalışıyor → "Hava" düğmesiyle Karlı/Tipi/Açık → sis, kar, ısı bozulmamış → sol altta atıf yazısı görünür → sol üstte FPS ~30 mu.
+- **Kabul:** binalar OSM taban izlerine oturuyor, çatılar var, bina içine girilmiyor, soba bir binanın yanında, atıf yazısı ekranda, kar/sis/ısı/soba çalışıyor, FPS ~30.
 
 ### Aşama 4 — Açlık, susuzluk, envanter, kayıt
 - **Yapılacak:** açlık ve susuzluk değerleri, eşya toplama (odun, yiyecek, su), envanter arayüzü, soba yakıtı envanterden; kayıt sistemi: `user://ladik_save.json`, geçici dosyaya yaz → yeniden adlandır, `version` alanı, arka plana geçince kaydet, açılışta yükle.
@@ -98,3 +112,7 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2026-12-31 | Aşama 1 kodlandı. Kamera birinci şahıs. Dokunmatik giriş `InputEventScreenTouch/Drag` ile index bazlı; `emulate_mouse_from_touch` kapatıldı (PC faresini test için ayrıca işliyoruz). Kamera bakışı `screen_relative` ile çözünürlükten bağımsız. |
 | 2026-12-31 | Aşama 1 kullanıcı tarafından kabul edildi; Aşama 2'ye geçildi. |
 | 2026-12-31 | Aşama 2 kodlandı. Tüm değerler `scripts/game_config.gd` içinde. Hava ön ayarları: Açık (far 220 m, −0.25 ısı/sn, 300 kar), Karlı (far 110 m, −0.6 ısı/sn, 424 kar), Tipi (far 45 m, −1.5 ısı/sn, 600 kar). Sis yoğunluğu `3 / far` ile hesaplanır; sis rengi = ufuk rengi. Vücut ısısı 0–100; başlangıç 100. Soba: 3 odun, odun başına 45 sn, en fazla 135 sn; 3.2 m yakınında "Yak" görünür; yanarken +4 ısı/sn. Düğmeler Godot `Button`; Godot 4.8 dokunmayı `emulate_mouse_from_touch=false` iken de düğmelere ilettiği için `TouchControls` yalnızca düğme üstündeki dokunmayı yok sayar (çift tetiklenmeyi önler). |
+| 2026-12-31 | Aşama 2 kabul edildi. PR #1 içeriği doğrudan `main`'e fast-forward push edildi (ff044fa..91858cb); bundan sonra PR açılmadan `main`'e push edilir. `asama-2` etiketi 91858cb'ye kondu. |
+| 2026-12-31 | Aşama 3 merkezi **40.9135 K, 35.8950 D** seçildi (Nominatim "Ladik, Samsun"; Overpass ile 250 m kutuda 44–58 bina, 17 yol parçası, otogar ve ana caddeler). 250 m kutuda OSM'de su yok (en yakın dere ~290 m doğuda) → su verisi boş; uydurma su eklenmedi. |
+| 2026-12-31 | Arazi ağı görüş için 500 x 500 m (aynı Copernicus DEM, 5 m adım, 101x101); oynanabilir yapı/yol alanı 250 x 250 m. Zemin çarpışması `HeightMapShape3D`; 5 m aralık için düğüm (5,5,5) ölçekli ve veri 5'e bölünmüş (GodotPhysics3D heightmap'te eşit ölçek ister). Çarpışma ışın testiyle `height_at` ile aynı bulundu. |
+| 2026-12-31 | OSM'de tüm binalar `building=yes`, `height`/`building:levels` yok → varsayılan 6,5 m yükseklik (`GameConfig.BUILDING_DEFAULT_HEIGHT`). 4 köşeli binalar beşik çatı, diğerleri düz çatı; çatılar karla kaplı beyaz. Soba (-15, 2): merkeze en yakın binanın batı duvarının 2,55 m yanı. Başlangıç (-18, 6), Gaziler Cd. üzerinde. |

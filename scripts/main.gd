@@ -1,9 +1,12 @@
 extends Node3D
 
-## Ladik - Aşama 2: kar, sis, vücut ısısı, soba.
+## Ladik - Aşama 3: gerçek Ladik alanı (arazi, OSM binaları, yollar) +
+## kar, sis, vücut ısısı, soba.
 
 @onready var player: CharacterBody3D = $Player
 @onready var sun: DirectionalLight3D = $Sun
+@onready var terrain: Node3D = $Terrain
+@onready var town: Node3D = $Town
 @onready var weather: Node = $Weather
 @onready var stove: Node3D = $Stove
 @onready var body_heat: Node = $BodyHeat
@@ -14,6 +17,7 @@ extends Node3D
 @onready var weather_button: Button = $UI/WeatherButton
 @onready var use_stove_button: Button = $UI/UseStoveButton
 @onready var hint_label: Label = $UI/HintLabel
+@onready var attribution_label: Label = $UI/AttributionLabel
 @onready var death_overlay: Control = $UI/DeathOverlay
 @onready var restart_button: Button = $UI/DeathOverlay/RestartButton
 
@@ -36,6 +40,8 @@ func _ready() -> void:
 	body_heat.frozen.connect(_on_frozen)
 	death_overlay.visible = false
 	use_stove_button.visible = false
+	var credits: Dictionary = town.data["attribution"]
+	attribution_label.text = "%s   •   %s" % [credits["map"], credits["elevation"]]
 	_update_weather_button()
 	_update_hud()
 
