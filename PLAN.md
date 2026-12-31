@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama 1 kodlandı — telefonda test ve onay bekleniyor.**
+> Durum: **Aşama 2 kodlandı — telefonda test ve onay bekleniyor.** (Aşama 1 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -43,7 +43,7 @@ Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hede
 Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda adım adım test talimatı, onay bekleme.
 
 ### Aşama 1 — Düz zemin: yürüme + joystick + kamera + APK
-**Durum: kodlandı, headless test geçti, telefon testi bekliyor.**
+**Durum: tamamlandı (kullanıcı onayı).**
 - **Yapılan:** proje iskeleti (`project.godot`, Mobile renderer, 30 FPS, yatay, 1280x720 `canvas_items`/`expand`), 400x400 m karlı düz zemin (ızgara çizgili shader), `CharacterBody3D` birinci şahıs oyuncu (yürüme 3.5 m/s, yerçekimi, yerçekimi zeminle temas), sol yarıda dinamik dokunmatik joystick, sağ yarıda sürükleyerek kamera (çoklu dokunuş: iki parmak ayrı ayrı izlenir), PC'de fare ile test desteği, `export_presets.cfg` (Android, arm64-v8a).
 - **Doğrulama (bu ortamda, Godot 4.8-stable headless):** ana sahne hatasız yüklendi; simüle edilmiş dokunuşlarla: joystick yukarı → oyuncu 1 saniyede 3.5 m ileri gitti; sağ yarıda sürükleme → yaw −0.26 rad (sağa dönüş) ve yukarı bakış; parmak kalkınca hareket durdu (0 m kayma); aşağı sürükleme → geri yürüme; fare ile aynı davranış. `Engine.max_fps = 30` doğrulandı.
 - **Doğrulanamayanlar:** görüntü (bu ortamda ekran/GPU yok), gerçek telefonda dokunma ve FPS, APK derleme (bu ortamda Godot dışa aktarma şablonları, Java SDK ve Android SDK yok — dışa aktarma ayarları çalışıyor, preset tanınıyor).
@@ -52,9 +52,19 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Kabul:** joystick parmakla birlikte hareket ediyor, bırakınca yürüme duruyor, kamera takılmıyor, FPS ~30.
 
 ### Aşama 2 — Kar, sis, vücut ısısı, soba
-- **Yapılacak:** kar parçacıkları (düşük sayıda, GPUParticles3D), sis (`fog_density` ve `far = 3 / fog_density`), vücut ısısı değeri, soba (yakıt + sıcaklık alanı), arayüzde sıcaklık göstergesi.
-- **Telefonda test:** kar yağıyor → sobadan uzaklaşınca ısı düşüyor → sobaya yaklaşınca ısı yükseliyor → sis ve ufuk görünümü tutarlı.
-- **Kabul:** ısı 0'a inince yavaşlama/uyarı; soba yakıtı bitince ısıtma durur.
+**Durum: kodlandı, headless test geçti, telefon testi bekliyor.**
+- **Yapılan:**
+  - **Tek ayar dosyası:** `scripts/game_config.gd` (`GameConfig`) — oyuncu hızı, dokunma hassasiyeti, hava ön ayarları, kar, ısı ve soba değerlerinin hepsi burada.
+  - **Kar:** `GPUParticles3D` (`Snow`), oyuncuyu izleyen 20x20 m kutu (oyuncunun 9 m üstünde doğar). Kutu başına tane: **Açık 300, Karlı 424, Tipi 600**. Rüzgâr ve düşüş hızı hava durumuna göre değişir. Parçacıklar dünyada kalır (`local_coords=false`), kutu oyuncuyla birlikte hareket eder.
+  - **Sis:** `Environment` fog, `FOG_MODE_EXPONENTIAL`; `fog_light_color` = gökyüzü ufuk rengi (`horizon_color`); `fog_density = 3 / fog_far` ve `camera.far = 3 / fog_density`. Açık: far 220 m, Karlı: 110 m, Tipi: 45 m. Gökyüzü üst rengi, güneş ve ortam ışığı da havaya göre değişir.
+  - **Vücut ısısı:** `BodyHeat` düğümü, 0–100 arası, 100'de başlar. Saniyede kayıp: Açık 0.25, Karlı 0.6, Tipi 1.5. Yanan sobanın 3.2 m yakınında saniyede +4 (soba havadan bağımsız ısıtır). 0 olunca "Donarak öldün" ekranı ve "Yeniden Başla" düğmesi çıkar; joystick/kamera kapanır.
+  - **Soba:** Basit şekillerden (gövde silindir, dört ayak, üst plaka, baca borusu, kapak). Yanarken: turuncu `OmniLight3D` (titreyen ışık, 10 m), alev parçacıkları (`Fire`), kapağın turuncu parıltısı (emission). `StaticBody3D` çarpışması var. Oyuncu 3.2 m yaklaşınca sağ altta "Yak" düğmesi görünür. Her basış 1 odun harcar (başlangıç 3 odun), soba 45 sn yanar; en fazla 135 sn yakıt birikir. Yakıt bitince söner. Ateş/ışık/parıltı kapanır.
+  - **Arayüz:** Sol üstte FPS, "Vücut ısısı", "Odun / Soba" (yanıyor + kalan saniye). Sağ üstte hava düğmesi: Açık → Karlı → Tipi → Açık (test için). Ölüm ekranı.
+  - **Dokunma:** Godot 4.8, `emulate_mouse_from_touch=false` iken de `InputEventScreenTouch`'u düğmelere (Button) iletiyor; düğmeleri Godot arayüzü işler. `TouchControls` dokunma bir düğmenin üstünde başlarsa joystick/kamera başlatmaz.
+- **Doğrulama (Godot 4.8-stable headless, 55 kontrol geçti):** Karlı/Tipi/Açık sis yoğunluğu, `kamera far = 3/fog_density`, sis rengi = ufuk rengi, kar tanesi 300–600 ve aşağı düşüş, kar kutusunun oyuncuyu izlemesi; ısı kaybı (karlı −0.6, tipi −1.5, açık −0.25/sn), yanan soba yanında +4/sn; hava düğmesine dokunarak döngü; sobaya yaklaşınca "Yak" düğmesi, dokununca 1 odun ve 45 sn yanma, ateş/ışık/kapak parıltısı, yakıt bitince sönme, odun bitince düğmenin kapanması; ısı 0 → "Donarak öldün" ekranı, kontrollerin kapanması; "Yeniden Başla" → ısı 100, odun 3, soba sönük, oyuncu başlangıçta, hava Karlı; sonrasında joystick'in hâlâ yürütmesi.
+- **Doğrulanamayanlar:** görüntü (ekran/GPU yok): karın, sisin, alevin, ışığın ve soba şekillerinin nasıl göründüğü; telefonda gerçek dokunma; telefonda FPS; APK derleme (bu ortamda dışa aktarma şablonları, JDK, Android SDK yok).
+- **Telefonda test:** oyun açılır → kar yağar, hava Karlı, sağ üstte "Hava: Karlı" → "Hava" düğmesine bas: Tipi → sis çok artar, kar hızlanır, ısı hızlı düşer → tekrar bas: Açık → sis açılır, görüş uzar → soba ileride sağda (2, −3.5) → yanına yürü → sağ altta "Yak" çıkar → bas: odun 2 olur, soba yanar, ışık ve alev görünür, ısı artar → sobadan uzaklaş → ısı düşer → 45 sn sonra soba söner → odun bitene kadar Yak → odun 0 olunca Yak pasif → "Hava: Tipi" yapıp ısının 0 olmasını bekle → "Donarak öldün" → "Yeniden Başla" → her şey başa döner → sol üstte FPS ~30 mu.
+- **Kabul:** kar ve sis üç hava durumunda da görünür ve tutarlı; ısı dışarıda düşer, tipide daha hızlı düşer, yanan soba yanında yükselir; ısı 0'da ölüm ekranı ve yeniden başlatma çalışır; soba odunla yanar, süresi bitince söner.
 
 ### Aşama 3 — 250 x 250 m gerçek Ladik alanı: arazi + OSM binaları
 - **Yapılacak:** Ladik merkezinden 250x250 m kutu → Overpass'tan binalar, yollar, su, ağaç noktaları; Copernicus DEM'den yükseklik → arazi ağı; bina taban izleri kodla yükseltilir + çatı (beşik/düz) eklenir; `height` / `building:levels` etiketleri kullanılır, yoksa türüne göre makul yükseklik; yollar ve kar dokusu.
@@ -86,3 +96,5 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2026-12-31 | PLAN.md oluşturuldu. Godot sürümü, APK yolu ve ekran yönü soruldu. |
 | 2026-12-31 | Cevaplar: Godot **4.8-stable**, ekran **yatay**, APK PC'de editörden dışa aktarılacak; önce telefonda Godot editöründe denenecek; GitHub depolama. |
 | 2026-12-31 | Aşama 1 kodlandı. Kamera birinci şahıs. Dokunmatik giriş `InputEventScreenTouch/Drag` ile index bazlı; `emulate_mouse_from_touch` kapatıldı (PC faresini test için ayrıca işliyoruz). Kamera bakışı `screen_relative` ile çözünürlükten bağımsız. |
+| 2026-12-31 | Aşama 1 kullanıcı tarafından kabul edildi; Aşama 2'ye geçildi. |
+| 2026-12-31 | Aşama 2 kodlandı. Tüm değerler `scripts/game_config.gd` içinde. Hava ön ayarları: Açık (far 220 m, −0.25 ısı/sn, 300 kar), Karlı (far 110 m, −0.6 ısı/sn, 424 kar), Tipi (far 45 m, −1.5 ısı/sn, 600 kar). Sis yoğunluğu `3 / far` ile hesaplanır; sis rengi = ufuk rengi. Vücut ısısı 0–100; başlangıç 100. Soba: 3 odun, odun başına 45 sn, en fazla 135 sn; 3.2 m yakınında "Yak" görünür; yanarken +4 ısı/sn. Düğmeler Godot `Button`; Godot 4.8 dokunmayı `emulate_mouse_from_touch=false` iken de düğmelere ilettiği için `TouchControls` yalnızca düğme üstündeki dokunmayı yok sayar (çift tetiklenmeyi önler). |

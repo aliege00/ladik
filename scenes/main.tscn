@@ -1,15 +1,18 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=32 format=3]
 
 [ext_resource type="Script" uid="uid://t7ht013dilp0" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" uid="uid://cj4xjk55kgbjn" path="res://scripts/player.gd" id="2_player"]
 [ext_resource type="Script" uid="uid://c6iyvnktehom5" path="res://scripts/touch_controls.gd" id="3_touch"]
 [ext_resource type="Shader" uid="uid://cep2id6pb6s1h" path="res://shaders/ground_grid.gdshader" id="4_ground_shader"]
+[ext_resource type="Script" path="res://scripts/weather_controller.gd" id="5_weather"]
+[ext_resource type="Script" path="res://scripts/body_heat.gd" id="6_heat"]
+[ext_resource type="Script" path="res://scripts/stove.gd" id="7_stove"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProcSkyMaterial_1"]
-sky_top_color = Color(0.38, 0.5, 0.66, 1)
-sky_horizon_color = Color(0.8, 0.85, 0.9, 1)
-ground_bottom_color = Color(0.7, 0.76, 0.83, 1)
-ground_horizon_color = Color(0.8, 0.85, 0.9, 1)
+sky_top_color = Color(0.48, 0.54, 0.62, 1)
+sky_horizon_color = Color(0.74, 0.78, 0.83, 1)
+ground_bottom_color = Color(0.64, 0.68, 0.73, 1)
+ground_horizon_color = Color(0.74, 0.78, 0.83, 1)
 
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("ProcSkyMaterial_1")
@@ -18,7 +21,54 @@ sky_material = SubResource("ProcSkyMaterial_1")
 background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 3
+ambient_light_energy = 0.85
 reflected_light_source = 2
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.74, 0.78, 0.83, 1)
+fog_light_energy = 1.0
+fog_density = 0.0272727
+fog_sky_affect = 0.8
+fog_sun_scatter = 0.0
+
+[sub_resource type="Gradient" id="SnowKernelGradient"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="SnowKernel"]
+gradient = SubResource("SnowKernelGradient")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="SnowFlakeMat"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0.9)
+albedo_texture = SubResource("SnowKernel")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="SnowQuad"]
+material = SubResource("SnowFlakeMat")
+size = Vector2(0.07, 0.07)
+
+[sub_resource type="ParticleProcessMaterial" id="SnowProcess"]
+lifetime_randomness = 0.2
+emission_shape = 3
+emission_box_extents = Vector3(10, 0.4, 10)
+direction = Vector3(0, -1, 0)
+spread = 10.0
+initial_velocity_min = 0.3
+initial_velocity_max = 0.6
+gravity = Vector3(0.288, -0.583, 0.108)
+angle_min = -180.0
+angle_max = 180.0
+angular_velocity_min = -90.0
+angular_velocity_max = 90.0
+scale_min = 0.7
+scale_max = 1.3
 
 [sub_resource type="ShaderMaterial" id="GroundMaterial_1"]
 shader = ExtResource("4_ground_shader")
@@ -39,6 +89,82 @@ size = Vector3(400, 1, 400)
 radius = 0.35
 height = 1.7
 
+[sub_resource type="StandardMaterial3D" id="IronMaterial"]
+albedo_color = Color(0.16, 0.17, 0.2, 1)
+metallic = 0.5
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="DoorMaterial"]
+albedo_color = Color(0.1, 0.08, 0.07, 1)
+emission_enabled = true
+emission = Color(1, 0.45, 0.12, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="CylinderMesh" id="StoveBodyMesh"]
+material = SubResource("IronMaterial")
+top_radius = 0.34
+bottom_radius = 0.38
+height = 0.8
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="StoveTopMesh"]
+material = SubResource("IronMaterial")
+top_radius = 0.43
+bottom_radius = 0.43
+height = 0.06
+radial_segments = 16
+
+[sub_resource type="BoxMesh" id="StoveLegMesh"]
+material = SubResource("IronMaterial")
+size = Vector3(0.06, 0.36, 0.06)
+
+[sub_resource type="CylinderMesh" id="StovePipeMesh"]
+material = SubResource("IronMaterial")
+top_radius = 0.07
+bottom_radius = 0.08
+height = 1.4
+radial_segments = 10
+
+[sub_resource type="BoxMesh" id="StoveDoorMesh"]
+size = Vector3(0.34, 0.3, 0.06)
+
+[sub_resource type="CylinderShape3D" id="StoveBodyShape"]
+height = 1.1
+radius = 0.42
+
+[sub_resource type="Gradient" id="FireGradient"]
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(1, 0.9, 0.55, 1, 1, 0.55, 0.15, 0.9, 0.6, 0.12, 0.03, 0.5, 0.3, 0.05, 0.02, 0)
+
+[sub_resource type="StandardMaterial3D" id="FireMat"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = SubResource("SnowKernel")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="FireQuad"]
+material = SubResource("FireMat")
+size = Vector2(0.28, 0.28)
+
+[sub_resource type="ParticleProcessMaterial" id="FireProcess"]
+emission_shape = 3
+emission_box_extents = Vector3(0.1, 0.03, 0.05)
+direction = Vector3(0, 0.99, 0.15)
+spread = 12.0
+initial_velocity_min = 0.45
+initial_velocity_max = 0.9
+gravity = Vector3(0, 0.5, 0)
+angle_min = -180.0
+angle_max = 180.0
+angular_velocity_min = -120.0
+angular_velocity_max = 120.0
+scale_min = 0.6
+scale_max = 1.1
+color_ramp = SubResource("FireGradient")
+
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
@@ -47,7 +173,7 @@ environment = SubResource("Env_1")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20, 0)
-light_energy = 1.1
+light_energy = 0.7
 shadow_enabled = false
 
 [node name="Ground" type="StaticBody3D" parent="."]
@@ -58,6 +184,79 @@ mesh = SubResource("PlaneMesh_1")
 [node name="GroundShape" type="CollisionShape3D" parent="Ground"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("BoxShape3D_ground")
+
+[node name="Snow" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 0)
+amount = 424
+lifetime = 5.5
+preprocess = 2.0
+visibility_aabb = AABB(-22, -14, -22, 44, 16, 44)
+draw_pass_1 = SubResource("SnowQuad")
+process_material = SubResource("SnowProcess")
+
+[node name="Weather" type="Node" parent="."]
+script = ExtResource("5_weather")
+
+[node name="BodyHeat" type="Node" parent="."]
+script = ExtResource("6_heat")
+
+[node name="Stove" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -3.5)
+script = ExtResource("7_stove")
+
+[node name="Body" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("StoveBodyMesh")
+
+[node name="Top" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
+mesh = SubResource("StoveTopMesh")
+
+[node name="LegFL" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.18, 0.24)
+mesh = SubResource("StoveLegMesh")
+
+[node name="LegFR" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.18, 0.24)
+mesh = SubResource("StoveLegMesh")
+
+[node name="LegBL" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.18, -0.24)
+mesh = SubResource("StoveLegMesh")
+
+[node name="LegBR" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.18, -0.24)
+mesh = SubResource("StoveLegMesh")
+
+[node name="Pipe" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16, 1.91, -0.16)
+mesh = SubResource("StovePipeMesh")
+
+[node name="Door" type="MeshInstance3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0.35)
+mesh = SubResource("StoveDoorMesh")
+material_override = SubResource("DoorMaterial")
+
+[node name="Fire" type="GPUParticles3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0.42)
+emitting = false
+amount = 28
+lifetime = 0.7
+draw_pass_1 = SubResource("FireQuad")
+process_material = SubResource("FireProcess")
+
+[node name="Light" type="OmniLight3D" parent="Stove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.55)
+visible = false
+light_color = Color(1, 0.55, 0.25, 1)
+light_energy = 0.0
+omni_range = 10.0
+
+[node name="StoveBody" type="StaticBody3D" parent="Stove"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stove/StoveBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+shape = SubResource("StoveBodyShape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
@@ -73,7 +272,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot"]
 fov = 75.0
 near = 0.05
-far = 220.0
+far = 110.0
 current = true
 
 [node name="UI" type="CanvasLayer" parent="."]
@@ -89,7 +288,6 @@ mouse_filter = 2
 script = ExtResource("3_touch")
 
 [node name="FPSLabel" type="Label" parent="UI"]
-layout_mode = 0
 offset_left = 16.0
 offset_top = 10.0
 offset_right = 170.0
@@ -99,6 +297,58 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 20
 text = "FPS: 0"
+
+[node name="HeatLabel" type="Label" parent="UI"]
+offset_left = 16.0
+offset_top = 42.0
+offset_right = 420.0
+offset_bottom = 72.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "Vücut ısısı: 100"
+
+[node name="StoveLabel" type="Label" parent="UI"]
+offset_left = 16.0
+offset_top = 74.0
+offset_right = 620.0
+offset_bottom = 104.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "Odun: 3   •   Soba: Sönük"
+
+[node name="WeatherButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -290.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 68.0
+grow_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Hava: Karlı"
+
+[node name="UseStoveButton" type="Button" parent="UI"]
+visible = false
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -164.0
+offset_right = -40.0
+offset_bottom = -100.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 30
+text = "Yak"
 
 [node name="HintLabel" type="Label" parent="UI"]
 anchors_preset = 12
@@ -113,5 +363,64 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 20
-text = "Sol yarı: joystick ile yürü   •   Sağ yarı: sürükle, kamerayı döndür"
+text = "Sol yarı: yürü   •   Sağ yarı: kamera   •   Sağ üst: hava   •   Sobaya yaklaş: Yak"
 horizontal_alignment = 1
+
+[node name="DeathOverlay" type="Control" parent="UI"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Dim" type="ColorRect" parent="UI/DeathOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 0.72)
+
+[node name="DeathLabel" type="Label" parent="UI/DeathOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -120.0
+offset_right = 360.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 60
+text = "Donarak öldün"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RestartButton" type="Button" parent="UI/DeathOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -190.0
+offset_top = 30.0
+offset_right = 190.0
+offset_bottom = 104.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "Yeniden Başla"

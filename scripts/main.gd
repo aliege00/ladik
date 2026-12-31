@@ -1,25 +1,43 @@
 extends Node3D
 
-## Ladik - Aşama 1: düz zeminde yürüme, dokunmatik joystick, kamera.
-
-const TARGET_FPS := 30
+## Ladik - Aşama 2: kar, sis, vücut ısısı, soba.
 
 @onready var player: CharacterBody3D = $Player
 @onready var sun: DirectionalLight3D = $Sun
+@onready var weather: Node = $Weather
+@onready var stove: Node3D = $Stove
+@onready var body_heat: Node = $BodyHeat
 @onready var touch_controls: Control = $UI/TouchControls
 @onready var fps_label: Label = $UI/FPSLabel
+@onready var heat_label: Label = $UI/HeatLabel
+@onready var stove_label: Label = $UI/StoveLabel
+@onready var weather_button: Button = $UI/WeatherButton
+@onready var use_stove_button: Button = $UI/UseStoveButton
 @onready var hint_label: Label = $UI/HintLabel
+@onready var death_overlay: Control = $UI/DeathOverlay
+@onready var restart_button: Button = $UI/DeathOverlay/RestartButton
 
+var wood := GameConfig.STOVE_WOOD_START
 var _fps_timer := 0.0
-var _hint_time := 8.0
+var _hint_time := 10.0
+var _near_stove := false
 
 
 func _ready() -> void:
-	Engine.max_fps = TARGET_FPS
+	Engine.max_fps = GameConfig.TARGET_FPS
 	# Kış güneşi: alçak açı, gölge kapalı (mobilde 30 FPS için).
 	sun.rotation_degrees = Vector3(-50.0, -35.0, 0.0)
 	touch_controls.move_changed.connect(player.set_move_input)
 	touch_controls.look_changed.connect(player.add_look)
+	touch_controls.tap_buttons = [weather_button, use_stove_button, restart_button]
+	weather_button.pressed.connect(_on_weather_pressed)
+	use_stove_button.pressed.connect(_on_use_stove_pressed)
+	restart_button.pressed.connect(_on_restart_pressed)
+	body_heat.frozen.connect(_on_frozen)
+	death_overlay.visible = false
+	use_stove_button.visible = false
+	_update_weather_button()
+	_update_hud()
 
 
 func _process(delta: float) -> void:
@@ -31,3 +49,58 @@ func _process(delta: float) -> void:
 		_hint_time -= delta
 		if _hint_time <= 0.0:
 			hint_label.visible = false
+
+	_near_stove = player.global_position.distance_to(stove.global_position) <= GameConfig.STOVE_INTERACT_RANGE
+	body_heat.update(delta, weather.current_weather, _near_stove and stove.is_burning())
+	use_stove_button.visible = body_heat.alive and _near_stove
+	use_stove_button.disabled = wood <= 0
+	_update_hud()
+
+
+func _update_weather_button() -> void:
+	var preset: Dictionary = GameConfig.WEATHER[weather.current_weather]
+	weather_button.text = "Hava: %s" % preset["name"]
+
+
+func _update_hud() -> void:
+	heat_label.text = "Vücut ısısı: %d" % ceili(body_heat.value)
+	var stove_text := "Sönük"
+	if stove.is_burning():
+		stove_text = "Yanıyor (%d sn)" % ceili(stove.fuel_seconds)
+	stove_label.text = "Odun: %d   •   Soba: %s" % [wood, stove_text]
+
+
+func _on_weather_pressed() -> void:
+	var order: Array = GameConfig.WEATHER_ORDER
+	var index := order.find(weather.current_weather)
+	index = (index + 1) % order.size()
+	weather.apply_weather(order[index])
+	_update_weather_button()
+
+
+func _on_use_stove_pressed() -> void:
+	if not body_heat.alive or wood <= 0:
+		return
+	if stove.add_fuel(GameConfig.STOVE_BURN_SECONDS_PER_WOOD):
+		wood -= 1
+
+
+func _on_frozen() -> void:
+	weather_button.disabled = true
+	use_stove_button.visible = false
+	touch_controls.set_controls_enabled(false)
+	player.set_move_input(Vector2.ZERO)
+	death_overlay.visible = true
+
+
+func _on_restart_pressed() -> void:
+	wood = GameConfig.STOVE_WOOD_START
+	stove.reset()
+	body_heat.reset()
+	player.reset_pose()
+	weather.apply_weather(GameConfig.START_WEATHER)
+	weather_button.disabled = false
+	_update_weather_button()
+	death_overlay.visible = false
+	touch_controls.set_controls_enabled(true)
+	_update_hud()

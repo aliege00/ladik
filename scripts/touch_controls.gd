@@ -3,9 +3,10 @@ extends Control
 ## Dokunmatik kontroller:
 ## - Sol yarı: parmağını koyduğun yer joystick merkezi olur -> yürüme.
 ## - Sağ yarı: parmağı sürükle -> kamera döner.
+## - Düğmeler (tap_buttons): dokunmayı Godot arayüzü (Button) işler.
+##   Dokunma bir düğmenin üstünde başlarsa joystick/kamera başlamaz.
 ## İki parmak aynı anda çalışır (her parmak kendi index'i ile izlenir).
-## PC'de test için: sol fare tuşunu sol yarıda basılı tut = joystick,
-## sağ yarıda sürükle = kamera.
+## PC'de test için: sol fare tuşu = joystick / kamera; düğmeler normal tıklanır.
 
 signal move_changed(value: Vector2)
 signal look_changed(delta_rad: Vector2)
@@ -13,12 +14,17 @@ signal look_changed(delta_rad: Vector2)
 const NO_POINTER := -2
 const MOUSE_POINTER := -1
 
-const STICK_RADIUS := 96.0       # görüntü alanı koordinatı (1280x720 taban)
-const KNOB_RADIUS := 40.0
-const STICK_DEAD_ZONE := 0.12
-const STICK_MARGIN := 36.0
-const TOUCH_LOOK_SENS := 0.0026  # radyan / gerçek ekran pikseli (screen_relative)
-const MOUSE_LOOK_SENS := 0.003   # radyan / görüntü alanı pikseli
+const STICK_RADIUS := GameConfig.STICK_RADIUS
+const KNOB_RADIUS := GameConfig.KNOB_RADIUS
+const STICK_DEAD_ZONE := GameConfig.STICK_DEAD_ZONE
+const STICK_MARGIN := GameConfig.STICK_MARGIN
+const TOUCH_LOOK_SENS := GameConfig.TOUCH_LOOK_SENS
+const MOUSE_LOOK_SENS := GameConfig.MOUSE_LOOK_SENS
+
+## Dokunulabilir düğmeler. Main doldurur. Görünen ve devre dışı olmayan düğmeler tıklanır.
+var tap_buttons: Array = []
+## false iken joystick ve kamera kapalıdır (ölüm ekranı).
+var controls_enabled := true
 
 var _move_pointer := NO_POINTER
 var _look_pointer := NO_POINTER
@@ -37,16 +43,44 @@ func _notification(what: int) -> void:
 		_release_all()
 
 
+func set_controls_enabled(enabled: bool) -> void:
+	controls_enabled = enabled
+	if not enabled:
+		_release_all()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
+		# Düğmeye dokunma: joystick/kamera başlatma; düğmeyi Godot arayüzü kendisi işler.
+		if event.pressed and _button_at(event.position) != null:
+			return
+		if not controls_enabled:
+			return
 		_pointer_down(event.index, event.position, event.pressed)
 	elif event is InputEventScreenDrag:
+		if not controls_enabled:
+			return
 		_pointer_drag(event.index, event.position, event.screen_relative * TOUCH_LOOK_SENS)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		# Fareyle düğmeye tıklamayı Godot arayüzü kendisi işler.
+		if event.pressed and _button_at(event.position) != null:
+			return
+		if not controls_enabled:
+			return
 		_pointer_down(MOUSE_POINTER, event.position, event.pressed)
 	elif event is InputEventMouseMotion:
+		if not controls_enabled:
+			return
 		if _move_pointer == MOUSE_POINTER or _look_pointer == MOUSE_POINTER:
 			_pointer_drag(MOUSE_POINTER, event.position, event.relative * MOUSE_LOOK_SENS)
+
+
+## Ekran koordinatındaki görünen düğmeyi bulur.
+func _button_at(pos: Vector2) -> Control:
+	for control in tap_buttons:
+		if control != null and control.is_visible_in_tree() and control.get_global_rect().has_point(pos):
+			return control
+	return null
 
 
 func _pointer_down(id: int, pos: Vector2, pressed: bool) -> void:
@@ -102,7 +136,7 @@ func _draw() -> void:
 	var resting_center := Vector2(STICK_MARGIN + STICK_RADIUS, view_size.y - STICK_MARGIN - STICK_RADIUS)
 	if _move_pointer != NO_POINTER:
 		_draw_stick(_stick_center, 0.9)
-	else:
+	elif controls_enabled:
 		_draw_stick(resting_center, 0.35)
 
 

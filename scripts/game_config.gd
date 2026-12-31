@@ -1,0 +1,96 @@
+class_name GameConfig
+extends RefCounted
+
+## Ladik - oyunun tüm ayarlanabilir değerleri tek bu dosyada.
+## Buradaki sayıları değiştirip oyunu yeniden başlatmak yeterli.
+
+# --- Genel ---
+const TARGET_FPS := 30
+
+# --- Oyuncu ---
+const WALK_SPEED := 3.5          # m/s
+const GRAVITY := 9.8
+const PITCH_LIMIT := 1.4835      # yaklaşık 85 derece
+const START_PITCH := -0.08
+const SPAWN_POSITION := Vector3(0.0, 0.05, 0.0)
+
+# --- Dokunmatik kontroller ---
+const STICK_RADIUS := 96.0        # görüntü alanı koordinatı (1280x720 taban)
+const KNOB_RADIUS := 40.0
+const STICK_DEAD_ZONE := 0.12
+const STICK_MARGIN := 36.0
+const TOUCH_LOOK_SENS := 0.0026   # radyan / gerçek ekran pikseli
+const MOUSE_LOOK_SENS := 0.003    # radyan / görüntü alanı pikseli
+
+# --- Hava durumu ---
+# fog_far: sisin ufku kapattığı mesafe (metre).
+# Kural: fog_density = 3 / fog_far ve kamera far = 3 / fog_density (= fog_far).
+# fog_light_color her zaman horizon_color (ufuk rengi) olur.
+const START_WEATHER := "snowy"
+const WEATHER_ORDER := ["clear", "snowy", "blizzard"]
+const WEATHER := {
+	"clear": {
+		"name": "Açık",
+		"fog_far": 220.0,
+		"fog_sky_affect": 0.6,
+		"horizon_color": Color(0.80, 0.85, 0.90),
+		"sky_top_color": Color(0.38, 0.50, 0.66),
+		"sun_energy": 1.1,
+		"ambient_energy": 1.0,
+		"snow_amount": 300,
+		"snow_scale_min": 0.6,
+		"snow_scale_max": 1.1,
+		"snow_fall_speed": 1.4,      # ortalama düşüş hızı, m/s
+		"snow_wind": Vector3(0.3, 0.0, 0.1),  # ortalama yatay sürüklenme, m/s
+		"heat_drain": 0.25,          # saniyede ısı kaybı
+	},
+	"snowy": {
+		"name": "Karlı",
+		"fog_far": 110.0,
+		"fog_sky_affect": 0.8,
+		"horizon_color": Color(0.74, 0.78, 0.83),
+		"sky_top_color": Color(0.48, 0.54, 0.62),
+		"sun_energy": 0.7,
+		"ambient_energy": 0.85,
+		"snow_amount": 424,
+		"snow_scale_min": 0.7,
+		"snow_scale_max": 1.3,
+		"snow_fall_speed": 1.8,
+		"snow_wind": Vector3(0.8, 0.0, 0.3),
+		"heat_drain": 0.6,
+	},
+	"blizzard": {
+		"name": "Tipi",
+		"fog_far": 45.0,
+		"fog_sky_affect": 1.0,
+		"horizon_color": Color(0.60, 0.64, 0.70),
+		"sky_top_color": Color(0.42, 0.46, 0.52),
+		"sun_energy": 0.45,
+		"ambient_energy": 0.75,
+		"snow_amount": 600,
+		"snow_scale_min": 0.8,
+		"snow_scale_max": 1.6,
+		"snow_fall_speed": 3.2,
+		"snow_wind": Vector3(2.5, 0.0, 1.0),
+		"heat_drain": 1.5,
+	},
+}
+
+# --- Kar ---
+const SNOW_BOX_HALF := 10.0      # kar kutusunun yarı genişliği (m)
+const SNOW_SPAWN_HEIGHT := 9.0   # kutu oyuncunun kaç metre üstünde doğar
+
+# --- Vücut ısısı ---
+const HEAT_MAX := 100.0
+const HEAT_START := 100.0
+const HEAT_GAIN_NEAR_STOVE := 4.0  # yanan soba yanında saniyede kazanç
+
+# --- Soba ---
+const STOVE_POSITION := Vector3(2.0, 0.0, -3.5)
+const STOVE_INTERACT_RANGE := 3.2    # "Yak" düğmesi bu mesafede görünür (m)
+const STOVE_WOOD_START := 3          # başlangıçtaki odun sayısı (Aşama 4'te envanter)
+const STOVE_BURN_SECONDS_PER_WOOD := 45.0
+const STOVE_MAX_FUEL_SECONDS := 135.0
+const STOVE_LIGHT_ENERGY := 2.4
+const STOVE_LIGHT_RANGE := 10.0
+const STOVE_DOOR_EMISSION := 2.2
