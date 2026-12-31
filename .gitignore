@@ -1,0 +1,8 @@
+# Godot 4 önbellek ve içe aktarma dosyaları
+.godot/
+
+# Derlenmiş çıktılar
+build/
+*.apk
+*.aab
+*.tmp
