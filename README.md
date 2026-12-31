@@ -6,6 +6,8 @@ Samsun / Ladik'ta karlı kış hayatta kalma oyunu. Godot **4.8-stable**, GDScri
 
 ## Şu anki durum: Aşama 3
 
+Arayüz pikselli kar/kış temalı: Pixelify Sans yazı tipi (SIL Open Font License, `assets/fonts/OFL.txt`), buz mavisi paneller, ısı çubuğu ve soğukta ekran kenarında don çerçevesi.
+
 Ladik merkezinden 250 x 250 m gerçek alan: Copernicus DEM'den eğimli karlı arazi, OpenStreetMap binaları (taban izinden kodla yükseltilmiş, çatılı, çarpışmalı) ve yollar; birinci şahıs yürüme, dokunmatik joystick ve kamera; kar, sis (Açık / Karlı / Tipi), vücut ısısı, odunla yanan soba (bir binanın yanında) ve "Donarak öldün" ekranı.
 
 Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.

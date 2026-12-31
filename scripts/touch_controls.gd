@@ -140,9 +140,29 @@ func _draw() -> void:
 		_draw_stick(resting_center, 0.35)
 
 
+## Pikselli daire: 8 piksel bloklardan oluşan halka veya dolgu.
+func _pixel_disc(center: Vector2, radius: float, inner: float, color: Color) -> void:
+	var block := 8.0
+	var steps := int(ceil(radius / block))
+	for gy in range(-steps, steps + 1):
+		for gx in range(-steps, steps + 1):
+			var p := Vector2(gx * block + block * 0.5, gy * block + block * 0.5)
+			var dist := p.length()
+			if dist <= radius and dist >= inner:
+				draw_rect(Rect2(center + Vector2(gx, gy) * block - Vector2(block, block) * 0.5, Vector2(block, block)), color)
+
+
 func _draw_stick(center: Vector2, alpha: float) -> void:
-	draw_circle(center, STICK_RADIUS, Color(0.05, 0.08, 0.12, 0.28 * alpha))
-	draw_arc(center, STICK_RADIUS, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.75 * alpha), 3.0, true)
+	# Kar tanesi renkleri: koyu buz zemini, kalın buz çerçevesi, kar beyazı düğme.
+	_pixel_disc(center, STICK_RADIUS, STICK_RADIUS - 10.0, Color(0.03, 0.08, 0.13, 0.45 * alpha))
+	_pixel_disc(center, STICK_RADIUS, STICK_RADIUS - 4.0, Color(0.72, 0.92, 1.0, 0.85 * alpha))
 	var knob := center + _stick_value * STICK_RADIUS
-	draw_circle(knob, KNOB_RADIUS, Color(1.0, 1.0, 1.0, 0.8 * alpha))
-	draw_arc(knob, KNOB_RADIUS, 0.0, TAU, 32, Color(0.2, 0.3, 0.42, 0.9 * alpha), 3.0, true)
+	_pixel_disc(knob, KNOB_RADIUS, KNOB_RADIUS - 4.0, Color(0.25, 0.50, 0.68, 0.95 * alpha))
+	_pixel_disc(knob, KNOB_RADIUS - 3.0, 0.0, Color(0.96, 0.98, 1.0, 0.95 * alpha))
+	# Düğme ortasında pikselli kar tanesi (artı işareti).
+	var c := knob.floor()
+	var flake := Color(0.20, 0.42, 0.60, 0.9 * alpha)
+	for i in range(-2, 3):
+		var o := float(i) * 8.0
+		draw_rect(Rect2(c.x + o - 4.0, c.y - 4.0, 8.0, 8.0), flake)
+		draw_rect(Rect2(c.x - 4.0, c.y + o - 4.0, 8.0, 8.0), flake)

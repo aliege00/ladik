@@ -11,15 +11,17 @@ extends Node3D
 @onready var stove: Node3D = $Stove
 @onready var body_heat: Node = $BodyHeat
 @onready var touch_controls: Control = $UI/TouchControls
-@onready var fps_label: Label = $UI/FPSLabel
-@onready var heat_label: Label = $UI/HeatLabel
-@onready var stove_label: Label = $UI/StoveLabel
+@onready var frost_frame: Control = $UI/FrostFrame
+@onready var fps_label: Label = $UI/HUD/FPSLabel
+@onready var heat_bar: Control = $UI/HUD/HeatBar
+@onready var heat_label: Label = $UI/HUD/HeatLabel
+@onready var stove_label: Label = $UI/HUD/StoveLabel
 @onready var weather_button: Button = $UI/WeatherButton
 @onready var use_stove_button: Button = $UI/UseStoveButton
 @onready var hint_label: Label = $UI/HintLabel
 @onready var attribution_label: Label = $UI/AttributionLabel
 @onready var death_overlay: Control = $UI/DeathOverlay
-@onready var restart_button: Button = $UI/DeathOverlay/RestartButton
+@onready var restart_button: Button = $UI/DeathOverlay/DeathPanel/RestartButton
 
 var wood := GameConfig.STOVE_WOOD_START
 var _fps_timer := 0.0
@@ -29,6 +31,11 @@ var _near_stove := false
 
 func _ready() -> void:
 	Engine.max_fps = GameConfig.TARGET_FPS
+	# Pikselli kar/kış teması tüm arayüz öğelerine uygulanır.
+	var ui_theme := PixelTheme.build()
+	for child in $UI.get_children():
+		if child is Control:
+			child.theme = ui_theme
 	# Kış güneşi: alçak açı, gölge kapalı (mobilde 30 FPS için).
 	sun.rotation_degrees = Vector3(-50.0, -35.0, 0.0)
 	touch_controls.move_changed.connect(player.set_move_input)
@@ -69,6 +76,9 @@ func _update_weather_button() -> void:
 
 
 func _update_hud() -> void:
+	heat_bar.set_value(body_heat.value)
+	# Isı 50'nin altına inince ekran kenarlarında don çerçevesi belirir.
+	frost_frame.set_cold((50.0 - body_heat.value) / 50.0)
 	heat_label.text = "Vücut ısısı: %d" % ceili(body_heat.value)
 	var stove_text := "Sönük"
 	if stove.is_burning():

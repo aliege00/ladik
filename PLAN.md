@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama 3 kodlandı — telefonda test ve onay bekleniyor.** (Aşama 1 ve Aşama 2 kabul edildi.)
+> Durum: **Aşama 3 kodlandı, arayüz pikselli kar/kış temasıyla yenilendi — telefonda test ve onay bekleniyor.** (Aşama 1 ve Aşama 2 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -116,3 +116,4 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2026-12-31 | Aşama 3 merkezi **40.9135 K, 35.8950 D** seçildi (Nominatim "Ladik, Samsun"; Overpass ile 250 m kutuda 44–58 bina, 17 yol parçası, otogar ve ana caddeler). 250 m kutuda OSM'de su yok (en yakın dere ~290 m doğuda) → su verisi boş; uydurma su eklenmedi. |
 | 2026-12-31 | Arazi ağı görüş için 500 x 500 m (aynı Copernicus DEM, 5 m adım, 101x101); oynanabilir yapı/yol alanı 250 x 250 m. Zemin çarpışması `HeightMapShape3D`; 5 m aralık için düğüm (5,5,5) ölçekli ve veri 5'e bölünmüş (GodotPhysics3D heightmap'te eşit ölçek ister). Çarpışma ışın testiyle `height_at` ile aynı bulundu. |
 | 2026-12-31 | OSM'de tüm binalar `building=yes`, `height`/`building:levels` yok → varsayılan 6,5 m yükseklik (`GameConfig.BUILDING_DEFAULT_HEIGHT`). 4 köşeli binalar beşik çatı, diğerleri düz çatı; çatılar karla kaplı beyaz. Soba (-15, 2): merkeze en yakın binanın batı duvarının 2,55 m yanı. Başlangıç (-18, 6), Gaziler Cd. üzerinde. |
+| 2026-12-31 | Arayüz yenilendi (Aşama 3 içinde): piksel yazı tipi Pixelify Sans (SIL OFL, `assets/fonts/`), koyu buz mavisi paneller, kalın köşesiz çerçeve ve sert gölge (`scripts/ui_theme.gd`). HUD tek panelde (FPS, 20 parçalı ısı çubuğu `scripts/pixel_bar.gd`, yazılar); ısı 50'nin altına inince ekran kenarında pikselli don çerçevesi (`scripts/frost_frame.gd`); joystick pikselli bloklardan (kar taneli düğme); ölüm ekranı panel içinde. Arayüz sözleşmesi: `UI/HUD/FPSLabel`, `UI/HUD/HeatBar`, `UI/HUD/HeatLabel`, `UI/HUD/StoveLabel`, `UI/WeatherButton`, `UI/UseStoveButton`, `UI/DeathOverlay/DeathPanel/RestartButton`. Tema `main.gd` içinde `UI` altındaki tüm Control'lere uygulanır. |
