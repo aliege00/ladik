@@ -102,6 +102,11 @@ func add_collider_rot(pos: Vector3, size: Vector3, rot: Vector3) -> void:
 	colliders.append({"pos": pos, "size": size, "rot": rot})
 
 
+## Üçgen yüzey çarpışması (merdiven rampaları gibi kesintisiz yüzeyler için).
+func add_trimesh_collider(faces: PackedVector3Array) -> void:
+	colliders.append({"trimesh": faces})
+
+
 ## Malzeme kümelerinden MeshInstance3D düğümleri üretir ve parent'a ekler.
 func commit(parent: Node3D, mats: Dictionary, prefix: String) -> int:
 	var made := 0
@@ -126,8 +131,20 @@ func commit_colliders(parent: Node3D, body_name: String) -> StaticBody3D:
 	body.name = body_name
 	parent.add_child(body)
 	for c in colliders:
-		_spawn_shape(body, c["pos"], c["size"], c["rot"])
+		spawn_collider(body, c)
 	return body
+
+
+static func spawn_collider(body: StaticBody3D, c: Dictionary) -> void:
+	if c.has("trimesh"):
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(c["trimesh"])
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+		return
+	_spawn_shape(body, c["pos"], c["size"], c["rot"])
 
 
 static func _spawn_shape(body: StaticBody3D, pos: Vector3, size: Vector3, rot: Vector3) -> void:

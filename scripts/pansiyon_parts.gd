@@ -27,20 +27,11 @@ static func wall_z(geo: PansiyonGeometry, key: String, x0: float, x1: float, z0:
 		y0: float, y1: float, openings: Array = [], band_key: String = "", band_h: float = 0.0,
 		base_y: float = 0.0, collide: bool = true) -> void:
 	var ops := _prepare(openings, z0, z1, y0, y1)
-	var cursor := z0
-	for op in ops:
-		if op[0] > cursor + 0.001:
-			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, cursor, op[0], y0, y1, false)
-		if op[2] > y0 + 0.001:
-			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, op[0], op[1], y0, op[2], false)
-		if op[3] < y1 - 0.001:
-			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, op[0], op[1], op[3], y1, false)
-		cursor = maxf(cursor, op[1])
-	if cursor < z1 - 0.001:
-		_piece_z(geo, key, band_key, band_h, base_y, x0, x1, cursor, z1, y0, y1, false)
-	if collide:
-		for c in _colliders(z0, z1, y0, y1, ops):
-			geo.add_collider(x0, x1, c[2], c[3], c[0], c[1])
+	for col in _columns(z0, z1, ops):
+		var a: float = col[0]
+		var b: float = col[1]
+		for span_y in _solid_spans(y0, y1, _covering_y(ops, a, b)):
+			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, a, b, span_y[0], span_y[1], collide)
 
 
 ## Duvar (x boyunca uzanır; z aralığı z0..z1).
@@ -48,20 +39,60 @@ static func wall_x(geo: PansiyonGeometry, key: String, z0: float, z1: float, x0:
 		y0: float, y1: float, openings: Array = [], band_key: String = "", band_h: float = 0.0,
 		base_y: float = 0.0, collide: bool = true) -> void:
 	var ops := _prepare(openings, x0, x1, y0, y1)
-	var cursor := x0
+	for col in _columns(x0, x1, ops):
+		var a: float = col[0]
+		var b: float = col[1]
+		for span_y in _solid_spans(y0, y1, _covering_y(ops, a, b)):
+			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, a, b, span_y[0], span_y[1], collide)
+
+
+## U eksenindeki bütün boşluk sınırlarıyla sütunlar: [[u0,u1], ...].
+static func _columns(u_min: float, u_max: float, ops: Array) -> Array:
+	var cuts: Array = [u_min, u_max]
 	for op in ops:
-		if op[0] > cursor + 0.001:
-			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, cursor, op[0], y0, y1, false)
-		if op[2] > y0 + 0.001:
-			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, op[0], op[1], y0, op[2], false)
-		if op[3] < y1 - 0.001:
-			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, op[0], op[1], op[3], y1, false)
-		cursor = maxf(cursor, op[1])
-	if cursor < x1 - 0.001:
-		_piece_x(geo, key, band_key, band_h, base_y, z0, z1, cursor, x1, y0, y1, false)
-	if collide:
-		for c in _colliders(x0, x1, y0, y1, ops):
-			geo.add_collider(c[0], c[1], c[2], c[3], z0, z1)
+		if op[0] > u_min + 0.001 and op[0] < u_max - 0.001:
+			cuts.append(op[0])
+		if op[1] > u_min + 0.001 and op[1] < u_max - 0.001:
+			cuts.append(op[1])
+	cuts.sort()
+	var uniq: Array = []
+	for v in cuts:
+		if uniq.is_empty() or v - uniq[-1] > 0.001:
+			uniq.append(v)
+	var cols: Array = []
+	for i in range(uniq.size() - 1):
+		if uniq[i + 1] > uniq[i] + 0.001:
+			cols.append([uniq[i], uniq[i + 1]])
+	return cols
+
+
+## Verilen u aralığını tamamen kaplayan boşlukların dikey aralıkları.
+static func _covering_y(ops: Array, a: float, b: float) -> Array:
+	var ys: Array = []
+	for op in ops:
+		if op[0] <= a + 0.001 and op[1] >= b - 0.001:
+			ys.append([op[2], op[3]])
+	ys.sort_custom(func(p, q): return p[0] < q[0])
+	return ys
+
+
+## y0..y1 aralığında boşluklar dışında kalan dolu dikey aralıklar.
+static func _solid_spans(y0: float, y1: float, holes: Array) -> Array:
+	var out: Array = []
+	var cur := y0
+	for h in holes:
+		var v0: float = clampf(h[0], y0, y1)
+		var v1: float = clampf(h[1], y0, y1)
+		if v1 <= cur + 0.001:
+			continue
+		if v0 > cur + 0.001:
+			out.append([cur, v0])
+		cur = maxf(cur, v1)
+		if cur >= y1 - 0.001:
+			break
+	if cur < y1 - 0.001:
+		out.append([cur, y1])
+	return out
 
 
 ## Kat kat çarpışma aralıkları: [[u0, u1, v0, v1], ...]. Pencere dolu, kapı boş.
@@ -141,6 +172,7 @@ static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var xm := (wx0 + wx1) * 0.5
 	geo.add_box("glass", xm - 0.015, xm + 0.015, v0 + 0.05, v1 - 0.05, u0 + 0.05, u1 - 0.05)
+	geo.add_collider(xm - 0.015, xm + 0.015, v0 + 0.05, v1 - 0.05, u0 + 0.05, u1 - 0.05)
 	var f := 0.07
 	var a := xm - 0.045
 	var b := xm + 0.045
@@ -166,6 +198,7 @@ static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var zm := (wz0 + wz1) * 0.5
 	geo.add_box("glass", u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, zm - 0.015, zm + 0.015)
+	geo.add_collider(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, zm - 0.015, zm + 0.015)
 	var f := 0.07
 	var a := zm - 0.045
 	var b := zm + 0.045

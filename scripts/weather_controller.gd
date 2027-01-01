@@ -12,6 +12,7 @@ extends Node
 var current_weather := GameConfig.START_WEATHER
 var _snow_amount := 0
 var _pansiyon: Node = null
+var _inside_cache := false
 
 
 func _ready() -> void:
@@ -22,9 +23,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# Kar kutusu oyuncuyu takip eder (parçacıklar dünyada kalır, kutu birlikte gider).
 	snow.global_position = player.global_position + Vector3(0.0, GameConfig.SNOW_SPAWN_HEIGHT, 0.0)
-	# Pansiyonun içinde kar yağmaz (çatı var).
+	# Pansiyonun içinde kar yağmaz ve sis olmaz.
 	var inside: bool = _pansiyon != null and _pansiyon.is_inside(player.global_position)
 	snow.emitting = _snow_amount > 0 and not inside
+	if inside != _inside_cache:
+		_inside_cache = inside
+		world_env.environment.fog_enabled = not inside
 
 
 func apply_weather(id: String) -> void:
@@ -41,7 +45,7 @@ func apply_weather(id: String) -> void:
 
 	# Sis: exponential, rengi ufuk rengiyle aynı. far = 3 / fog_density.
 	var fog_density := 3.0 / float(preset["fog_far"])
-	env.fog_enabled = true
+	env.fog_enabled = not _inside_cache
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_density = fog_density
 	env.fog_light_color = horizon

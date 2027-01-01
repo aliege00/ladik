@@ -47,7 +47,7 @@ const WEATHER := {
 	},
 	"snowy": {
 		"name": "Karlı",
-		"fog_far": 110.0,
+		"fog_far": 375.0,
 		"fog_sky_affect": 0.8,
 		"horizon_color": Color(0.74, 0.78, 0.83),
 		"sky_top_color": Color(0.48, 0.54, 0.62),
