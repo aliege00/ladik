@@ -8,6 +8,10 @@ const C = preload("res://scripts/pansiyon_config.gd")
 const Parts = preload("res://scripts/pansiyon_parts.gd")
 
 const ZONES := ["south", "mid", "north"]
+const C_SKIRT := Color(0.33, 0.21, 0.12)
+const C_PLAQUE := Color(0.91, 0.87, 0.72)
+const WOOD_KINDS := ["cabinet", "cubicle", "desk", "chair", "dining_table", "long_table",
+	"bread_rack", "bookshelf", "corridor_cabinet"]
 
 var mats := {}
 var furn_mesh := {}
@@ -35,6 +39,8 @@ func _ready() -> void:
 		"study_halls": 0, "study_places": 0, "mescit": 0, "bookshelves": 0, "radiators": 0,
 		"ground_rooms": C.GROUND_LEFT_ROOMS.size(), "signs": 0, "windows": 0,
 		"dining_windows": 0, "corridor_lamps": 0, "stoves": 1,
+		"corridor_cabinets": 0, "clocks": 0, "fire_extinguishers": 0, "trash_bins": 0,
+		"trays": 0, "pitchers": 0, "serving_counters": 0, "room_numbers": 0, "baseboards": 0,
 	}
 	_build_shell()
 	for level in C.STOREY_COUNT:
@@ -165,6 +171,46 @@ func _slab_col(level: int, x0: float, x1: float, y0: float, y1: float, z0: float
 
 func _slab_col_rot(level: int, pos: Vector3, size: Vector3, rot: Vector3) -> void:
 	_slab_cols[level].append({"pos": pos, "size": size, "rot": rot})
+
+
+# ---------------------------------------------------------------- süpürgelik
+
+func _gap_segments(a: float, b: float, gaps: Array) -> Array:
+	var sorted: Array = gaps.duplicate()
+	sorted.sort_custom(func(p, q): return p[0] < q[0])
+	var out: Array = []
+	var cur := a
+	for g in sorted:
+		if g[1] <= cur + 0.001:
+			continue
+		if g[0] > cur + 0.03:
+			out.append([cur, minf(g[0], b)])
+		cur = maxf(cur, g[1])
+		if cur >= b - 0.001:
+			break
+	if cur < b - 0.03:
+		out.append([cur, b])
+	return out
+
+
+## z boyunca duvar dibine süpürgelik; face_dir = +1 ise oda +x tarafında.
+func _skirt_z(geo: PansiyonGeometry, x_face: float, face_dir: float, z0: float, z1: float,
+		yb: float, gaps: Array = []) -> void:
+	var xa := x_face
+	var xb := x_face + face_dir * 0.028
+	for s in _gap_segments(z0, z1, gaps):
+		geo.add_box("wood", minf(xa, xb), maxf(xa, xb), yb, yb + 0.10, s[0], s[1], C_SKIRT)
+		stats["baseboards"] += 1
+
+
+## x boyunca duvar dibine süpürgelik; face_dir = +1 ise oda +z tarafında.
+func _skirt_x(geo: PansiyonGeometry, z_face: float, face_dir: float, x0: float, x1: float,
+		yb: float, gaps: Array = []) -> void:
+	var za := z_face
+	var zb := z_face + face_dir * 0.028
+	for s in _gap_segments(x0, x1, gaps):
+		geo.add_box("wood", s[0], s[1], yb, yb + 0.10, minf(za, zb), maxf(za, zb), C_SKIRT)
+		stats["baseboards"] += 1
 
 
 func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float) -> void:
@@ -383,8 +429,13 @@ func _build_shell() -> void:
 
 	# Giriş kapısı kasası ve açık kanatlar (yeni giriş: ek bloğun güney duvarı).
 	Parts.door_frame_x(geo, C.ANNEX_Z0, C.ANNEX_Z_IN0, C.ANNEX_ENTRANCE_X0, C.ANNEX_ENTRANCE_X1, C.ENTRANCE_H, Parts.C_FRAME_WHITE)
-	geo.add_box("flat", C.ANNEX_ENTRANCE_X0 - 0.02, C.ANNEX_ENTRANCE_X0 + 0.03, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
-	geo.add_box("flat", C.ANNEX_ENTRANCE_X1 - 0.03, C.ANNEX_ENTRANCE_X1 + 0.02, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
+	geo.add_box("wood", C.ANNEX_ENTRANCE_X0 - 0.02, C.ANNEX_ENTRANCE_X0 + 0.03, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
+	geo.add_box("wood", C.ANNEX_ENTRANCE_X1 - 0.03, C.ANNEX_ENTRANCE_X1 + 0.02, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
+	# giriş kanatlarının kolları (iç ve dış yüz)
+	var ehz := C.ANNEX_Z_IN0 + 0.85 - 0.09
+	for ex in [C.ANNEX_ENTRANCE_X0 - 0.02, C.ANNEX_ENTRANCE_X1 + 0.02]:
+		geo.add_box("flat", ex - 0.07, ex + 0.07, 1.0, 1.05, ehz - 0.045, ehz + 0.045, Parts.C_STEEL)
+		geo.add_box("flat", ex - 0.025, ex + 0.025, 0.92, 1.14, ehz - 0.055, ehz - 0.045, Parts.C_STEEL)
 
 	# Çatı döşemesi ve korkuluk (parapet).
 	geo.add_box("concrete", ax0, ax1, top - 0.25, top, C.ANNEX_Z0, C.Z_SOUTH)
@@ -509,18 +560,28 @@ func _commit_floor(level: int, fnode: Node3D) -> void:
 	shape_counts["floor_%d" % level] = body.get_child_count()
 
 
+func _furniture_material(kind: String) -> Material:
+	if kind == "bed":
+		return mats["fabric"]
+	if kind == "ceil_lamp":
+		return mats["light"]
+	if kind in WOOD_KINDS:
+		return mats["wood"]
+	return mats["flat"]
+
+
 func _commit_furniture() -> void:
-	var flat_mat: Material = mats["flat"]
 	for kind in _furn:
 		var mesh: ArrayMesh = furn_mesh.get(kind)
 		if mesh == null:
 			continue
+		var fmat: Material = _furniture_material(kind)
 		for level in _furn[kind]:
 			for zk in _furn[kind][level]:
 				var xf: Array = _furn[kind][level][zk]
 				if xf.is_empty():
 					continue
-				var mmi: MultiMeshInstance3D = PansiyonFurniture.make_multimesh(mesh, flat_mat, xf)
+				var mmi: MultiMeshInstance3D = PansiyonFurniture.make_multimesh(mesh, fmat, xf)
 				mmi.name = "MM_%s_%d_%s" % [kind, level, zk]
 				_floor_zones[level][zk].add_child(mmi)
 
@@ -585,10 +646,12 @@ func _build_ground(yb: float) -> void:
 	Parts.wall_x(gm, "beige", C.DINING_WALL_Z0, C.DINING_Z0, C.EXT_W_IN0, C.EXT_EN_OUT0, yb, yb + C.CLEAR_HEIGHT,
 		[[C.DINING_DOOR_X0, C.DINING_DOOR_X1, yb, yb + C.DINING_DOOR_H]])
 	Parts.door_frame_x(gm, C.DINING_WALL_Z0, C.DINING_Z0, C.DINING_DOOR_X0, C.DINING_DOOR_X1, C.DINING_DOOR_H, Parts.C_DARK_WOOD)
-	# açık çift kanat (yemekhane içine, +z)
-	gm.add_box("flat", C.DINING_DOOR_X0 - 0.03, C.DINING_DOOR_X0 + 0.02, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
-	gm.add_box("flat", C.DINING_DOOR_X1 - 0.02, C.DINING_DOOR_X1 + 0.03, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
-	gm.add_box("flat", 0.02, 1.18, yb + 2.46, yb + 2.76, C.DINING_WALL_Z0 - 0.025, C.DINING_WALL_Z0, Color(0.91, 0.87, 0.72))
+	# açık çift kanat (yemekhane içine, +z) + kollar
+	gm.add_box("wood", C.DINING_DOOR_X0 - 0.03, C.DINING_DOOR_X0 + 0.02, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
+	gm.add_box("wood", C.DINING_DOOR_X1 - 0.02, C.DINING_DOOR_X1 + 0.03, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
+	for dx in [C.DINING_DOOR_X0 + 0.02, C.DINING_DOOR_X1 - 0.02]:
+		gm.add_box("flat", dx - 0.07, dx + 0.07, yb + 1.0, yb + 1.05, C.DINING_Z0 + 0.72, C.DINING_Z0 + 0.81, Parts.C_STEEL)
+	gm.add_box("flat", 0.02, 1.18, yb + 2.46, yb + 2.76, C.DINING_WALL_Z0 - 0.025, C.DINING_WALL_Z0, C_PLAQUE)
 	_sign(_floor_zones[0]["mid"], C.DINING_STAIR_SIGN, Vector3(0.6, yb + 2.61, C.DINING_WALL_Z0 - 0.03), 180.0)
 
 	# --- Zeminler ---
@@ -637,11 +700,34 @@ func _build_ground(yb: float) -> void:
 	gs.add_box("mirror", C.CORRIDOR_X1 - 0.015, C.CORRIDOR_X1, yb + 1.15, yb + 2.15, C.LAVABO_Z0 + 0.15, C.LAVABO_Z1 - 0.1)
 	gs.add_box("flat", C.CORRIDOR_X0 + 0.02, C.CORRIDOR_X0 + 0.045, yb + 2.30, yb + 2.56, C.LAVABO_Z0 - 0.65, C.LAVABO_Z1 + 0.55, Color(0.91, 0.87, 0.72))
 
+	# --- Süpürgelikler (koridor, odalar, giriş holü) ---
+	var room_gaps: Array = []
+	for r in rooms:
+		room_gaps.append([float(r["door_z"]) - 0.57, float(r["door_z"]) + 0.57])
+	_skirt_z(gs, C.CORRIDOR_X0, 1.0, C.Z_S_IN, C.STAIR_Z0 - C.WALL_INT, yb, room_gaps)
+	_skirt_z(gm, C.CORRIDOR_X0, 1.0, C.STAIR_Z0, C.STAIR_Z1, yb,
+		[[C.STAIR_DOOR_Z - 0.07, C.STAIR_DOOR_Z + C.DOOR_W + 0.07]])
+	_skirt_z(gs, C.CORRIDOR_X1, -1.0, C.Z_S_IN, C.STAIR_Z0 - C.WALL_INT, yb)
+	_skirt_z(gm, C.CORRIDOR_X1, -1.0, C.STAIR_Z0 - C.WALL_INT, C.EXT_NOTCH_IN1, yb)
+	for r in rooms:
+		var rz0: float = r["z0"]
+		var rz1: float = r["z1"]
+		_skirt_z(gs, C.EXT_W_IN1, 1.0, rz0, rz1, yb)
+		_skirt_z(gs, C.WEST_ROOM_X1, -1.0, rz0, rz1, yb,
+			[[float(r["door_z"]) - 0.57, float(r["door_z"]) + 0.57]])
+	_skirt_x(gs, C.ANNEX_Z_IN0, 1.0, C.ANNEX_X_IN0, C.ANNEX_X_IN1, yb,
+		[[C.ANNEX_ENTRANCE_X0 - 0.10, C.ANNEX_ENTRANCE_X1 + 0.10]])
+	_skirt_z(gs, C.ANNEX_X_IN0, 1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb)
+	_skirt_z(gs, C.ANNEX_X_IN1, -1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb)
+
 	# --- Odaların mobilyaları ---
 	_furnish_ground_rooms(yb)
 
 	# --- Yemekhane mobilyaları ---
 	_furnish_dining(yb)
+
+	# --- Koridor ortak eşyaları: bordo dolaplar, saat, yangın tüpü, çöp kovası ---
+	_furnish_corridor_common(0, yb, [4.8, 8.2, 13.2, 20.0, 27.25], 9.6)
 
 	# --- Koridor lambaları (görsel) ---
 	var lz := 2.5
@@ -702,6 +788,7 @@ func _furnish_ground_rooms(yb: float) -> void:
 				for i in 4:
 					var z := z0 + 0.5 + i * 0.55
 					_furn_add("bookshelf", 0, z, Vector3(C.EXT_W_IN1 + 0.15, yb, z), 0.0)
+					stats["bookshelves"] += 1
 
 
 func _furnish_dining(yb: float) -> void:
@@ -718,11 +805,18 @@ func _furnish_dining(yb: float) -> void:
 				_furn_add("chair", 0, z, Vector3(cx - 0.64, yb, z + dz), 0.0)
 				_furn_add("chair", 0, z, Vector3(cx + 0.64, yb, z + dz), 180.0)
 				stats["dining_chairs"] += 2
+			# her masada sürahi
+			_furn_add("pitcher", 0, z, Vector3(cx, yb + C.DINING_TABLE_SIZE.y, z + 0.55), 0.0)
+			stats["pitchers"] += 1
 	# Girişin solunda 2 uzun masa + yanlarında ekmek ambarı.
 	for zc in C.DINING_LONG_TABLE_Z:
 		_furn_add("long_table", 0, zc, Vector3(C.DINING_LONG_TABLE_X, yb, zc), 0.0)
 		stats["long_tables"] += 1
 		gn.add_collider(C.DINING_LONG_TABLE_X - 0.45, C.DINING_LONG_TABLE_X + 0.45, yb, yb + 0.8, zc - 1.5, zc + 1.5)
+		_furn_add("pitcher", 0, zc, Vector3(C.DINING_LONG_TABLE_X, yb + C.DINING_LONG_TABLE_SIZE.y, zc - 0.75), 0.0)
+		stats["pitchers"] += 1
+		_furn_add("tray", 0, zc, Vector3(C.DINING_LONG_TABLE_X, yb + C.DINING_LONG_TABLE_SIZE.y, zc + 0.85), 0.0)
+		stats["trays"] += 4
 	for zc in C.BREAD_RACK_Z:
 		_furn_add("bread_rack", 0, zc, Vector3(C.BREAD_RACK_X, yb, zc), 0.0)
 		stats["bread_racks"] += 1
@@ -738,8 +832,51 @@ func _furnish_dining(yb: float) -> void:
 	gn.add_box("flat", dx - 0.04, dx - 0.01, yb + 0.02, yb + kh - 0.02, z0 + 0.04, (z0 + z1) * 0.5 - 0.025, Parts.C_STEEL)
 	gn.add_box("flat", dx - 0.04, dx - 0.01, yb + 0.02, yb + kh - 0.02, (z0 + z1) * 0.5 + 0.025, z1 - 0.04, Parts.C_STEEL)
 	gn.add_box("mirror", dx - 0.05, dx - 0.045, yb + 1.15, yb + 1.95, z0 + 0.25, z1 - 0.25)
-	gn.add_box("flat", dx - 0.03, dx, yb + kh + 0.18, yb + kh + 0.52, (z0 + z1) * 0.5 - 1.25, (z0 + z1) * 0.5 + 1.25, Color(0.91, 0.87, 0.72))
+	gn.add_box("flat", dx - 0.03, dx, yb + kh + 0.18, yb + kh + 0.52, (z0 + z1) * 0.5 - 1.25, (z0 + z1) * 0.5 + 1.25, C_PLAQUE)
+	# otomatik kapı kolları (kapalı)
+	gn.add_box("flat", dx - 0.075, dx - 0.04, yb + 0.95, yb + 1.45, (z0 + z1) * 0.5 - 0.08, (z0 + z1) * 0.5 - 0.045, Parts.C_STEEL)
+	gn.add_box("flat", dx - 0.075, dx - 0.04, yb + 0.95, yb + 1.45, (z0 + z1) * 0.5 + 0.045, (z0 + z1) * 0.5 + 0.08, Parts.C_STEEL)
 	_sign(_floor_zones[0]["north"], C.KITCHEN_SIGN, Vector3(dx - 0.04, yb + kh + 0.35, (z0 + z1) * 0.5), -90.0)
+
+	# --- Servis tezgâhı (doğu duvarı, mutfağın kuzeyi) + cam siperlik ---
+	var sc_x := C.DINING_X1
+	var sc_centers := [56.7, 58.95, 61.2, 63.45]
+	for zc in sc_centers:
+		_furn_add("serving_counter", 0, zc, Vector3(sc_x, yb, zc), 180.0)
+		stats["serving_counters"] += 1
+		gn.add_collider(sc_x - 0.68, sc_x, yb, yb + 0.95, zc - 1.1, zc + 1.1)
+	var gz0 := 55.56
+	var gz1 := 64.60
+	gn.add_box("glass", sc_x - 0.52, sc_x - 0.50, yb + 1.02, yb + 1.38, gz0 + 0.04, gz1 - 0.04)
+	gn.add_box("flat", sc_x - 0.55, sc_x - 0.47, yb + 1.40, yb + 1.45, gz0, gz1, Parts.C_STEEL)
+	for i in 5:
+		var pz := lerpf(gz0, gz1, float(i) / 4.0)
+		gn.add_box("flat", sc_x - 0.55, sc_x - 0.47, yb + 0.95, yb + 1.42, pz - 0.025, pz + 0.025, Parts.C_STEEL)
+	# tezgâhta tepsi yığınları
+	for tz in [56.2, 57.2, 58.55, 59.55, 60.8, 61.8, 63.05, 64.05]:
+		_furn_add("tray", 0, tz, Vector3(6.80, yb + 0.95, tz), 0.0)
+		stats["trays"] += 4
+	# yemekhane çöp kovası (kuzeydoğu köşesi)
+	_furn_add("trash_bin", 0, 66.4, Vector3(6.72, yb, 66.4), 0.0)
+	stats["trash_bins"] += 1
+	gn.add_collider(6.55, 6.90, yb, yb + 0.43, 66.23, 66.57)
+
+	# --- Kalorifer petekleri (batı ve kuzey pencere altları) ---
+	for zc in C.DINING_WEST_WINDOW_Z:
+		_furn_add("radiator", 0, zc, Vector3(C.EXT_W_IN1 + 0.07, yb + 0.22, zc), 0.0)
+		stats["radiators"] += 1
+	for xc in C.DINING_NORTH_WINDOW_X:
+		_furn_add("radiator", 0, xc, Vector3(xc, yb + 0.22, C.Z_N_IN - 0.07), 90.0)
+		stats["radiators"] += 1
+
+	# --- Yemekhane süpürgelikleri ---
+	_skirt_x(gn, C.DINING_Z0, 1.0, C.DINING_X0, C.DINING_X1, yb,
+		[[C.DINING_DOOR_X0 - 0.10, C.DINING_DOOR_X1 + 0.10]])
+	_skirt_z(gn, C.EXT_W_IN1, 1.0, C.DINING_Z0, C.Z_N_IN, yb)
+	_skirt_z(gn, C.DINING_X1, -1.0, C.DINING_Z0, C.Z_N_IN, yb,
+		[[C.KITCHEN_DOOR_Z0 - 0.10, C.KITCHEN_DOOR_Z1 + 0.10]])
+	_skirt_x(gn, C.Z_N_IN, -1.0, C.DINING_X0, C.DINING_X1, yb)
+
 	# Tavan lambaları (yemekhane aydınlık).
 	for ix in 4:
 		for iz in 6:
@@ -782,8 +919,15 @@ func _build_upper(level: int, yb: float) -> void:
 	for i in C.SOUTH_DORM_COUNT:
 		var z0 := _south_dorm_z0(i)
 		var zc := z0 + C.SOUTH_DORM_W * 0.5
-		Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD)
+		Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
 		Parts.open_leaf_z(gs, C.WEST_ROOM_X1, -1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+		# oda numarası (koridor tarafı)
+		gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
+		_sign(_floor_zones[level][_zone_key(zc)], str(level * 100 + i + 1), Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, zc), 90.0)
+		stats["room_numbers"] += 1
+		# süpürgelik (oda içi)
+		_skirt_z(gs, C.EXT_W_IN1, 1.0, z0, z0 + C.SOUTH_DORM_W, yb)
+		_skirt_z(gs, C.WEST_ROOM_X1, -1.0, z0, z0 + C.SOUTH_DORM_W, yb, [[zc - 0.57, zc + 0.57]])
 		if i > 0:
 			var zb := z0 - C.DORM_PARTITION
 			gs.add_box(dorm_key, C.EXT_W_IN0, C.WEST_ROOM_X1, yb, y1, zb, z0)
@@ -798,7 +942,7 @@ func _build_upper(level: int, yb: float) -> void:
 	# --- Merdiven boşluğu / sahanlık duvarı (üst kat açıklığı ile) ---
 	Parts.wall_z(gm, "white", C.WEST_ROOM_X1, C.CORRIDOR_X0, C.STAIR_Z0, C.STAIR_Z1, yb, y1,
 		[[C.STAIR_OPEN_Z0, C.STAIR_OPEN_Z1, yb, yb + C.DOOR_H]], "", 0.0, yb)
-	Parts.door_frame_z(gm, C.WEST_ROOM_X1, C.CORRIDOR_X0, C.STAIR_OPEN_Z0, C.STAIR_OPEN_Z1, C.DOOR_H, Parts.C_FRAME_WHITE)
+	Parts.door_frame_z(gm, C.WEST_ROOM_X1, C.CORRIDOR_X0, C.STAIR_OPEN_Z0, C.STAIR_OPEN_Z1, C.DOOR_H, Parts.C_FRAME_WHITE, yb)
 
 	# --- Kuzey koridoru ve 7 yatakhane ---
 	gm.add_box(dorm_key, C.EXT_W_IN0, C.CORRIDOR_X0, yb, y1, C.STAIR_Z1, C.DINING_Z0)
@@ -813,8 +957,14 @@ func _build_upper(level: int, yb: float) -> void:
 	for i in C.NORTH_DORM_COUNT:
 		var z0 := _north_dorm_z0(i)
 		var zc := z0 + C.NORTH_DORM_W * 0.5
-		Parts.door_frame_z(gn, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD)
+		Parts.door_frame_z(gn, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
 		Parts.open_leaf_z(gn, C.WEST_ROOM_X1, -1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+		# oda numarası (kuzey sıra)
+		gn.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
+		_sign(_floor_zones[level][_zone_key(zc)], str(level * 100 + C.SOUTH_DORM_COUNT + i + 1), Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, zc), 90.0)
+		stats["room_numbers"] += 1
+		_skirt_z(gn, C.EXT_W_IN1, 1.0, z0, z0 + C.NORTH_DORM_W, yb)
+		_skirt_z(gn, C.WEST_ROOM_X1, -1.0, z0, z0 + C.NORTH_DORM_W, yb, [[zc - 0.57, zc + 0.57]])
 		if i > 0:
 			var zb := z0 - C.DORM_PARTITION
 			gn.add_box(dorm_key, C.EXT_W_IN0, C.WEST_ROOM_X1, yb, y1, zb, z0)
@@ -838,7 +988,7 @@ func _build_upper(level: int, yb: float) -> void:
 		var g := _new_floor_geo(level, zc)
 		var u0 := zc - C.DOUBLE_DOOR_W * 0.5
 		var u1 := zc + C.DOUBLE_DOOR_W * 0.5
-		Parts.door_frame_z(g, C.CORRIDOR_X1, C.ETUT_X0, u0, u1, C.DOOR_H, Parts.C_BORDO)
+		Parts.door_frame_z(g, C.CORRIDOR_X1, C.ETUT_X0, u0, u1, C.DOOR_H, Parts.C_BORDO, yb)
 		Parts.open_leaf_z(g, C.ETUT_X0, 1.0, u0, 0.86, C.DOOR_H - 0.06, Parts.C_BORDO, yb)
 		Parts.open_leaf_z(g, C.ETUT_X0, 1.0, u1, 0.86, C.DOOR_H - 0.06, Parts.C_BORDO, yb)
 		if i > 0:
@@ -849,7 +999,7 @@ func _build_upper(level: int, yb: float) -> void:
 		g.add_floor("carpet" if is_mescit else "tile_gray", C.ETUT_X0, C.EXT_EN_IN0, z0, z0 + C.ETUT_ROOM_W, yb)
 		# Tabela (koridor tarafı, batıya bakar)
 		var sign_text: String = C.MESCIT_SIGN if is_mescit else "%s%d" % [C.ETUT_SIGN_PREFIX, i + 1]
-		g.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, zc - 0.72, zc + 0.72, Color(0.91, 0.87, 0.72))
+		g.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, zc - 0.72, zc + 0.72, C_PLAQUE)
 		_sign(_floor_zones[level][zone], sign_text, Vector3(C.CORRIDOR_X1 - 0.03, yb + 2.43, zc), -90.0)
 		if is_mescit:
 			stats["mescit"] += 1
@@ -865,15 +1015,15 @@ func _build_upper(level: int, yb: float) -> void:
 	gs.add_floor("tile_gray", C.ETUT_X0, C.ANNEX_X_IN1, C.ANNEX_Z_IN0, C.Z_SOUTH, yb)
 	Parts.wall_z(gs, "tile_white", C.WEST_ROOM_X1, C.CORRIDOR_X0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, y1,
 		[[bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, yb, yb + C.DOOR_H]])
-	Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD)
+	Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
 	Parts.open_leaf_z(gs, C.WEST_ROOM_X1, -1.0, bz - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
-	gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, Color(0.91, 0.87, 0.72))
+	gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, C_PLAQUE)
 	_sign(_floor_zones[level]["south"], C.ANNEX_SIGN_BATH, Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, bz), 90.0)
 	Parts.wall_z(gs, "tile_white", C.CORRIDOR_X1, C.ETUT_X0, C.ANNEX_Z_IN0, C.Z_SOUTH, yb, y1,
 		[[bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, yb, yb + C.DOOR_H]])
-	Parts.door_frame_z(gs, C.CORRIDOR_X1, C.ETUT_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD)
+	Parts.door_frame_z(gs, C.CORRIDOR_X1, C.ETUT_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
 	Parts.open_leaf_z(gs, C.ETUT_X0, 1.0, bz - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
-	gs.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, Color(0.91, 0.87, 0.72))
+	gs.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, C_PLAQUE)
 	_sign(_floor_zones[level]["south"], C.ANNEX_SIGN_WC, Vector3(C.CORRIDOR_X1 - 0.03, yb + 2.43, bz), -90.0)
 	# banyo: 2 lavabo + 2 duş kabini
 	_furn_add("counter_basin", level, -0.85, Vector3(C.ANNEX_X_IN0 + 0.27, yb, -0.85), 0.0)
@@ -916,12 +1066,58 @@ func _build_upper(level: int, yb: float) -> void:
 		_slab_col(level, C.CORRIDOR_X0, C.X_EAST_SOUTH, yb - 0.3, yb, C.STAIR_Z0, C.STAIR_FLIGHT_Z1)
 		_slab_col(level, C.X_WEST, C.CORRIDOR_X0, yb - 0.3, yb, C.STAIR_FLIGHT_Z1, C.STAIR_Z1)
 
+	# --- Süpürgelikler (koridor duvarları, banyo/tuvalet önü) ---
+	var south_gaps: Array = []
+	for i in C.SOUTH_DORM_COUNT:
+		var zc := _south_dorm_z0(i) + C.SOUTH_DORM_W * 0.5
+		south_gaps.append([zc - 0.57, zc + 0.57])
+	_skirt_z(gs, C.CORRIDOR_X0, 1.0, C.Z_S_IN, C.STAIR_Z0 - C.WALL_INT, yb, south_gaps)
+	_skirt_z(gm, C.CORRIDOR_X0, 1.0, C.STAIR_Z0, C.STAIR_Z1, yb,
+		[[C.STAIR_OPEN_Z0 - 0.07, C.STAIR_OPEN_Z1 + 0.07]])
+	var north_gaps: Array = []
+	for i in C.NORTH_DORM_COUNT:
+		var zc := _north_dorm_z0(i) + C.NORTH_DORM_W * 0.5
+		north_gaps.append([zc - 0.57, zc + 0.57])
+	_skirt_z(gn, C.CORRIDOR_X0, 1.0, C.DINING_Z0, C.Z_N_IN, yb, north_gaps)
+	_skirt_z(gs, C.CORRIDOR_X1, -1.0, C.Z_S_IN, C.STAIR_Z0 - C.WALL_INT, yb)
+	_skirt_z(gm, C.CORRIDOR_X1, -1.0, C.STAIR_Z0 - C.WALL_INT, C.ETUT_Z0, yb)
+	var etut_gaps: Array = []
+	for i in room_count:
+		var zc := _etut_z0(i) + C.ETUT_ROOM_W * 0.5
+		etut_gaps.append([zc - C.DOUBLE_DOOR_W * 0.5 - 0.07, zc + C.DOUBLE_DOOR_W * 0.5 + 0.07])
+	_skirt_z(gm, C.CORRIDOR_X1, -1.0, C.ETUT_Z0, C.DINING_Z0, yb, etut_gaps)
+	_skirt_z(gn, C.CORRIDOR_X1, -1.0, C.DINING_Z0, C.Z_N_IN, yb, etut_gaps)
+	_skirt_z(gs, C.CORRIDOR_X0, 1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
+	_skirt_z(gs, C.CORRIDOR_X1, -1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
+
+	# --- Koridor ortak eşyaları ---
+	_furnish_corridor_common(level, yb, [3.8, 10.6, 17.6, 24.5, 31.2], 7.2)
+
 	# --- Koridor lambaları ---
 	var lz := 2.5
 	while lz < C.Z_N_IN:
 		_furn_add("ceil_lamp", level, lz, Vector3(0.6, yb + C.CLEAR_HEIGHT - 0.01, lz), 0.0)
 		stats["corridor_lamps"] += 1
 		lz += 4.5
+
+
+## Her katta koridorun doğu duvarına bordo dolaplar, saat, yangın tüpü ve çöp kovası.
+func _furnish_corridor_common(level: int, yb: float, cabinet_zs: Array, trash_z: float) -> void:
+	for zc in cabinet_zs:
+		_furn_add("corridor_cabinet", level, float(zc), Vector3(1.955, yb, float(zc)), 180.0)
+		stats["corridor_cabinets"] += 1
+		_slab_col(level, 1.52, 1.955, yb, yb + 1.12, float(zc) - 0.52, float(zc) + 0.52)
+	# duvar saati (koridor girişi, üstte)
+	_furn_add("wall_clock", level, 0.75, Vector3(1.975, yb + 2.62, 0.75), 180.0)
+	stats["clocks"] += 1
+	# yangın tüpü (duvara asılı)
+	_furn_add("fire_extinguisher", level, 0.75, Vector3(1.955, yb, 0.75), 180.0)
+	stats["fire_extinguishers"] += 1
+	_slab_col(level, 1.63, 1.955, yb, yb + 0.64, 0.65, 0.85)
+	# çöp kovası
+	_furn_add("trash_bin", level, trash_z, Vector3(1.75, yb, trash_z), 0.0)
+	stats["trash_bins"] += 1
+	_slab_col(level, 1.58, 1.92, yb, yb + 0.43, trash_z - 0.17, trash_z + 0.17)
 
 
 func _furnish_dorm(level: int, yb: float, z0: float, w: float, beds: int) -> void:
@@ -1001,7 +1197,7 @@ func _build_stairs(level: int, yb: float) -> void:
 	for i in steps:
 		var sz0 := z0 + i * run
 		var top_y := yb + (i + 1) * rise
-		gm.add_box("tile_beige", x0, x1, yb - 0.06, top_y, sz0, sz0 + run)
+		gm.add_box("marble", x0, x1, yb - 0.06, top_y, sz0, sz0 + run)
 		if i == 0:
 			gm.add_box("concrete", x0, x1, yb - 0.06, yb + rise, z0 - 0.04, z0)
 	var rise_total := C.FLOOR_HEIGHT

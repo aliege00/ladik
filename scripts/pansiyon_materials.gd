@@ -2,37 +2,58 @@ class_name PansiyonMaterials
 extends RefCounted
 
 ## Pansiyon materyalleri: az sayıda ortak StandartMaterial3D.
-## Karo/halı/gökyüzü dokuları kodla küçük bir resim olarak üretilir.
+## Dokular kodla üretilmiş 512x512 (veya 256x256) PNG'lerden gelir; Godot içe
+## aktarımında mipmap ve mobil VRAM sıkıştırması (ETC2/ASTC) açıktır.
+## UV'ler metre cinsindendir; uv1_scale = 1 / dokunun kapladığı fiziksel boyut.
+
+const TEX_DIR := "res://assets/textures/pansiyon/"
 
 
 static func build() -> Dictionary:
 	var d := {}
-	d["white"] = _plain(Color(0.90, 0.89, 0.86))
-	d["orange"] = _plain(Color(0.88, 0.50, 0.24))
-	d["cream"] = _plain(Color(0.90, 0.86, 0.72))
-	d["beige"] = _plain(Color(0.82, 0.78, 0.68))
-	d["ext"] = _plain(Color(0.83, 0.79, 0.71))
+
+	# Boyalı sıva duvarlar (plaster dokusu renkle çarpılır).
+	d["white"] = _textured("plaster", Color(1.0, 0.99, 0.95), 2.0, 0.92)
+	d["orange"] = _textured("plaster", Color(0.96, 0.56, 0.28), 2.0, 0.92)
+	d["cream"] = _textured("plaster", Color(1.0, 0.95, 0.82), 2.0, 0.92)
+	d["beige"] = _textured("plaster", Color(0.91, 0.87, 0.76), 2.0, 0.92)
+	d["ext"] = _textured("plaster", Color(0.88, 0.84, 0.75), 2.2, 0.95)
 	d["concrete"] = _plain(Color(0.55, 0.55, 0.54))
 	d["roof"] = _plain(Color(0.32, 0.34, 0.38))
 
-	d["tile_red"] = _tiled(Color(0.56, 0.20, 0.15), Color(0.70, 0.63, 0.56), 0.4)
-	d["tile_beige"] = _tiled(Color(0.78, 0.70, 0.55), Color(0.87, 0.82, 0.72), 0.4)
-	d["tile_gray"] = _tiled(Color(0.60, 0.60, 0.58), Color(0.44, 0.44, 0.44), 0.4)
-	d["tile_white"] = _tiled(Color(0.86, 0.88, 0.85), Color(0.68, 0.70, 0.68), 0.2)
-	d["checker"] = _checker(Color(0.36, 0.26, 0.16), Color(0.74, 0.66, 0.52), 0.6)
-	d["carpet"] = _carpet(Color(0.12, 0.32, 0.20), Color(0.32, 0.56, 0.36), 0.5)
-	d["sky"] = _sky()
+	# Karolar (kırmızı, gri, bej, beyaz duvar fayansı).
+	d["tile_red"] = _textured("tile_red", Color.WHITE, 1.6, 0.62)
+	d["tile_beige"] = _textured("tile_beige", Color.WHITE, 1.6, 0.42)
+	d["tile_gray"] = _textured("tile_gray", Color.WHITE, 1.6, 0.40)
+	d["tile_white"] = _textured("tile_white", Color.WHITE, 1.2, 0.30)
 
-	# Renkli düz parçalar (kapılar, korkuluk, mobilya, tabela çerçevesi...)
+	# Giriş duvarı damalı kaplama, yeşil halı, merdiven mermeri.
+	d["checker"] = _textured("checker", Color.WHITE, 1.0, 0.78)
+	d["carpet"] = _textured("carpet", Color.WHITE, 1.6, 0.98)
+	d["marble"] = _textured("marble", Color.WHITE, 1.2, 0.28)
+
+	# Ahşap (dolap, kapı, masa, kitaplık): köşe rengiyle tonlanır.
+	d["wood"] = _textured("wood", Color.WHITE, 1.0, 0.70, 0.0, true)
+
+	# Yatak kumaşı: dokuma dokusu köşe rengiyle tonlanır.
+	d["fabric"] = _textured("fabric", Color.WHITE, 0.5, 0.98, 0.0, true)
+
+	# Gökyüzü boyalı tavan (giriş).
+	d["sky"] = _textured("sky", Color.WHITE, 6.0, 0.9)
+	var sky: StandardMaterial3D = d["sky"]
+	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Renkli düz parçalar (kollar, tabela çerçevesi, metal, plastik...)
 	var flat := StandardMaterial3D.new()
 	flat.vertex_color_use_as_albedo = true
-	flat.roughness = 0.9
+	flat.roughness = 0.85
 	flat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	d["flat"] = flat
 
 	# Tavan aydınlatma panelleri (gerçek ışık yok, parlak yüzey).
 	var light := StandardMaterial3D.new()
 	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.vertex_color_use_as_albedo = true
 	light.albedo_color = Color(1.0, 0.97, 0.86)
 	light.cull_mode = BaseMaterial3D.CULL_DISABLED
 	d["light"] = light
@@ -55,90 +76,32 @@ static func build() -> Dictionary:
 	return d
 
 
+static func _texture(name: String) -> Texture2D:
+	var tex := load(TEX_DIR + name + ".png") as Texture2D
+	if tex == null:
+		push_warning("Pansiyon dokusu bulunamadı: " + name)
+	return tex
+
+
+static func _textured(name: String, tint: Color, uv_m: float, rough: float,
+		metallic: float = 0.0, vertex_color: bool = false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.albedo_texture = _texture(name)
+	m.roughness = rough
+	m.metallic = metallic
+	m.vertex_color_use_as_albedo = vertex_color
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# UV'ler metre; doku uv_m metrede bir tekrar eder.
+	m.uv1_scale = Vector3(1.0 / uv_m, 1.0 / uv_m, 1.0)
+	return m
+
+
 static func _plain(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.95
 	m.metallic = 0.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
-
-
-static func _tiled(base: Color, grout: Color, tile_m: float) -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	for y in 32:
-		for x in 32:
-			var g := x == 0 or y == 0
-			var c := grout if g else base.lightened(0.04 * (((x * 7 + y * 13) % 5) - 2) * 0.25)
-			img.set_pixel(x, y, c)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.roughness = 0.85
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_scale = Vector3(1.0 / tile_m, 1.0 / tile_m, 1.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	return m
-
-
-static func _checker(a: Color, b: Color, tile_m: float) -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	for y in 32:
-		for x in 32:
-			var cell := ((x / 16) + (y / 16)) % 2
-			var c := a if cell == 0 else b
-			if x % 16 == 0 or y % 16 == 0:
-				c = c.darkened(0.25)
-			img.set_pixel(x, y, c)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.roughness = 0.9
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_scale = Vector3(1.0 / tile_m, 1.0 / tile_m, 1.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	return m
-
-
-static func _carpet(a: Color, b: Color, tile_m: float) -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	for y in 32:
-		for x in 32:
-			var r := (x * 374761393 + y * 668265263) & 0x7fffffff
-			var c := a
-			if (x + y) % 8 < 2 and (x - y + 32) % 8 < 2:
-				c = b
-			elif r % 11 == 0:
-				c = a.lightened(0.12)
-			img.set_pixel(x, y, c)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.roughness = 0.98
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_scale = Vector3(1.0 / tile_m, 1.0 / tile_m, 1.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	return m
-
-
-## Giriş koridorunun gökyüzü boyalı tavanı (fotoğraftaki mavi/bulutlu tavan).
-static func _sky() -> StandardMaterial3D:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	var clouds := [Vector2(14, 12), Vector2(24, 14), Vector2(44, 40), Vector2(52, 42), Vector2(30, 58), Vector2(8, 50)]
-	for y in 64:
-		for x in 64:
-			var t := float(y) / 63.0
-			var c := Color(0.16, 0.38, 0.82).lerp(Color(0.42, 0.66, 0.95), t)
-			for cc in clouds:
-				var dx := absf(x - cc.x)
-				dx = minf(dx, 64.0 - dx)
-				var dy := absf(y - cc.y)
-				dy = minf(dy, 64.0 - dy)
-				var dist := sqrt(dx * dx + dy * dy)
-				var w := clampf(1.0 - dist / 9.0, 0.0, 1.0)
-				c = c.lerp(Color(0.97, 0.98, 1.0), w)
-			img.set_pixel(x, y, c)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_scale = Vector3(1.0 / 9.0, 1.0 / 9.0, 1.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	return m

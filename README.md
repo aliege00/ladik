@@ -40,9 +40,9 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 ## Oyun kuralları (Aşama 2)
 
 - **Vücut ısısı** 0–100 arası, 100'de başlar. Dışarıda düşer: Açık −0.25/sn, Karlı −0.6/sn, Tipi −1.5/sn.
-- Yanan sobanın 3.2 m yakınında ısı saniyede 4 artar.
-- Isı 0 olunca "Donarak öldün" ekranı çıkar; "Yeniden Başla" ile oyun başa döner.
-- **Soba:** başlangıçta 3 odun var. Her "Yak" 1 odun harcar; soba 45 saniye yanar (en fazla 135 saniye yakıt birikir). Soba başlangıçta bir binanın batı duvarının yanındadır; başlangıçtan 5 m uzaktadır.
+- Pansiyonun içinde ısı hiç düşmez; yavaşça dolar (+1.2/sn). Yanan sobanın 3.2 m yakınında saniyede 4 artar.
+- Isı yalnız dışarıda 0 olunca "Donarak öldün" ekranı çıkar; "Yeniden Başla" ile oyun başa döner. Pansiyon içinde donarak ölüm olmaz.
+- **Soba:** başlangıçta 3 odun var. Her "Yak" 1 odun harcar; soba 45 saniye yanar (en fazla 135 saniye yakıt birikir). Soba doğuş yatağhanesinin içindedir.
 - **Sis ve kamera:** `fog_density = 3 / fog_far` ve `kamera far = 3 / fog_density`. Açık 220 m, Karlı 110 m, Tipi 45 m görüş. Sis rengi gökyüzünün ufuk rengiyle aynıdır.
 
 ## Projeyi açma
@@ -73,4 +73,6 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 - Bütün ölçüler ve yerleşim: `scripts/pansiyon_config.gd`. Kurucu: `scripts/pansiyon.gd`; parçalar `pansiyon_parts.gd`, mobilya `pansiyon_furniture.gd`, materyal `pansiyon_materials.gd`, mesh yardımcıları `pansiyon_geometry.gd`.
 - 3 katın krokisi: [docs/kroki.svg](docs/kroki.svg).
 - Yemekhane kapısı z 38'de (koridorun kuzey ucu); etüt salonları 1. ve 2. katta koridorun doğusunda (z 34.8..67.7, bordo çift kapı); banyo ve tuvalet üst katlarda güney koridorun ucunda karşılıklı.
+- Doku ve detaylar: karo zemin (kırmızı/gri), bej duvar fayansı, boyalı sıva, ahşap (dolap/kapı/masa), mermer merdiven, yatak kumaşı ve yeşil halı; kalorifer petekleri, pencere kasaları, kapı kolları, yatakhane numaraları (101–114, 201–214), bordo koridor dolapları, bölmeli kitaplıklar ve kitaplar, yastık/battaniye, duvar saatleri, yangın tüpleri, çöp kovaları, tavan lambaları, süpürgelikler; yemekhanede servis tezgâhı, tepsiler ve sürahiler.
+- Dokular kodla üretilir (`tools/gen_pansiyon_textures.py` → `assets/textures/pansiyon/*.png`), en fazla 512x512'dir; Godot içe aktarımında mipmap ve mobil VRAM sıkıştırması (ETC2/ASTC) açıktır. Tekrarlanan mobilyalar MultiMesh, materyaller ortaktır; yeni gerçek ışık yoktur.
 - Telefonda test: menüden başla → yatakhaneden çık → koridor → merdiven → zemin kat → yemekhane → geri dön → merdivenle 2. kata çık → etüt koridoru → banyo/tuvalet.

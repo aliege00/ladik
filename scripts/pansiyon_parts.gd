@@ -136,7 +136,7 @@ static func _piece_x(geo: PansiyonGeometry, key: String, band_key: String, band_
 		geo.add_collider(u0, u1, v0, v1, z0, z1)
 
 
-## Z yönündeki duvarda pencere: boşluğa cam + beyaz çerçeve.
+## Z yönündeki duvarda pencere: cam + beyaz kanat/çerçeve + dış kasa + denizlik.
 static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u1: float,
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var xm := (wx0 + wx1) * 0.5
@@ -150,9 +150,18 @@ static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u
 	geo.add_box(key_frame, a, b, v0, v1, u1 - f, u1, C_FRAME_WHITE)
 	var mid := (u0 + u1) * 0.5
 	geo.add_box(key_frame, a, b, v0, v1, mid - 0.03, mid + 0.03, C_FRAME_WHITE)
+	geo.add_box(key_frame, a, b, v0 + (v1 - v0) * 0.64 - 0.015, v0 + (v1 - v0) * 0.64 + 0.015, u0, u1, C_FRAME_WHITE)
+	# dış kasa (her iki yüzde 2 cm taşar)
+	var ca := xm - 0.17
+	var cb := xm + 0.17
+	geo.add_box(key_frame, ca, cb, v0, v1 + 0.09, u0 - 0.09, u0, C_FRAME_WHITE)
+	geo.add_box(key_frame, ca, cb, v0, v1 + 0.09, u1, u1 + 0.09, C_FRAME_WHITE)
+	geo.add_box(key_frame, ca, cb, v1, v1 + 0.09, u0 - 0.09, u1 + 0.09, C_FRAME_WHITE)
+	# denizlik
+	geo.add_box(key_frame, xm - 0.22, xm + 0.22, v0 - 0.05, v0 + 0.02, u0 - 0.10, u1 + 0.10, C_FRAME_WHITE)
 
 
-## X yönündeki duvarda pencere.
+## X yönündeki duvarda pencere: cam + çerçeve + dış kasa + denizlik.
 static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u1: float,
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var zm := (wz0 + wz1) * 0.5
@@ -166,39 +175,56 @@ static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u
 	geo.add_box(key_frame, u1 - f, u1, v0, v1, a, b, C_FRAME_WHITE)
 	var mid := (u0 + u1) * 0.5
 	geo.add_box(key_frame, mid - 0.03, mid + 0.03, v0, v1, a, b, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0, u1, v0 + (v1 - v0) * 0.64 - 0.015, v0 + (v1 - v0) * 0.64 + 0.015, a, b, C_FRAME_WHITE)
+	var ca := zm - 0.17
+	var cb := zm + 0.17
+	geo.add_box(key_frame, u0 - 0.09, u0, v0, v1 + 0.09, ca, cb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u1, u1 + 0.09, v0, v1 + 0.09, ca, cb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0 - 0.09, u1 + 0.09, v1, v1 + 0.09, ca, cb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0 - 0.10, u1 + 0.10, v0 - 0.05, v0 + 0.02, zm - 0.22, zm + 0.22, C_FRAME_WHITE)
 
 
 ## Z yönündeki duvarda kapı kasası (boşluk zaten duvarda açık).
 static func door_frame_z(geo: PansiyonGeometry, x0: float, x1: float, u0: float, u1: float,
-		v1: float, color: Color = C_DARK_WOOD) -> void:
+		v1: float, color: Color = C_DARK_WOOD, base_y: float = 0.0) -> void:
 	var f := 0.07
 	var a := x0 - 0.02
 	var b := x1 + 0.02
-	geo.add_box("flat", a, b, 0.0, v1, u0 - f, u0, color)
-	geo.add_box("flat", a, b, 0.0, v1, u1, u1 + f, color)
-	geo.add_box("flat", a, b, v1, v1 + f, u0 - f, u1 + f, color)
+	var key := "flat" if color == C_FRAME_WHITE else "wood"
+	geo.add_box(key, a, b, base_y, base_y + v1, u0 - f, u0, color)
+	geo.add_box(key, a, b, base_y, base_y + v1, u1, u1 + f, color)
+	geo.add_box(key, a, b, base_y + v1, base_y + v1 + f, u0 - f, u1 + f, color)
 
 
 ## X yönündeki duvarda kapı kasası.
 static func door_frame_x(geo: PansiyonGeometry, z0: float, z1: float, u0: float, u1: float,
-		v1: float, color: Color = C_DARK_WOOD) -> void:
+		v1: float, color: Color = C_DARK_WOOD, base_y: float = 0.0) -> void:
 	var f := 0.07
 	var a := z0 - 0.02
 	var b := z1 + 0.02
-	geo.add_box("flat", u0 - f, u0, 0.0, v1, a, b, color)
-	geo.add_box("flat", u1, u1 + f, 0.0, v1, a, b, color)
-	geo.add_box("flat", u0 - f, u1 + f, v1, v1 + f, a, b, color)
+	var key := "flat" if color == C_FRAME_WHITE else "wood"
+	geo.add_box(key, u0 - f, u0, base_y, base_y + v1, a, b, color)
+	geo.add_box(key, u1, u1 + f, base_y, base_y + v1, a, b, color)
+	geo.add_box(key, u0 - f, u1 + f, base_y + v1, base_y + v1 + f, a, b, color)
 
 
 ## Kapı kanadı (duvar z yönünde; duvarın x0..x1'i). Kanat, hinge_u'dan
-## open_sign yönüne (+x/-x) doğru 90 derece açık durur.
+## open_sign yönüne (+x/-x) doğru 90 derece açık durur. İki yüzde kolu vardır.
 static func open_leaf_z(geo: PansiyonGeometry, wall_x_face: float, open_sign: float, hinge_u: float,
 		leaf_len: float, v_top: float, color: Color = C_DARK_WOOD, y0: float = 0.0) -> void:
 	var xa := wall_x_face
 	var xb := wall_x_face + open_sign * leaf_len
 	var x0 := minf(xa, xb)
 	var x1 := maxf(xa, xb)
-	geo.add_box("flat", x0, x1, y0 + 0.02, y0 + v_top, hinge_u - 0.025, hinge_u + 0.025, color)
+	var key := "flat" if color == C_FRAME_WHITE else "wood"
+	geo.add_box(key, x0, x1, y0 + 0.02, y0 + v_top, hinge_u - 0.025, hinge_u + 0.025, color)
+	# kapı kolu: serbest kenara yakın, iki yüzde rozet + kol
+	var hx := xb - open_sign * 0.09
+	for s in [-1.0, 1.0]:
+		var z_face: float = hinge_u + s * 0.025
+		var z_out: float = hinge_u + s * 0.035
+		geo.add_box("flat", hx - 0.025, hx + 0.025, y0 + 0.92, y0 + 1.14, minf(z_face, z_out), maxf(z_face, z_out), C_STEEL)
+		geo.add_box("flat", hx - 0.085, hx + 0.045, y0 + 1.01, y0 + 1.05, minf(z_face, z_face + s * 0.055), maxf(z_face, z_face + s * 0.055), C_STEEL)
 
 
 ## Z yönünde korkuluk (düz): bordo küpeşte + beyaz dikmeler.

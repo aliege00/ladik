@@ -85,7 +85,7 @@ const SNOW_SPAWN_HEIGHT := 9.0   # kutu oyuncunun kaç metre üstünde doğar
 const HEAT_MAX := 100.0
 const HEAT_START := 100.0
 const HEAT_GAIN_NEAR_STOVE := 4.0  # yanan soba yanında saniyede kazanç
-const INDOOR_HEAT_DRAIN := 0.1     # pansiyon içinde saniyede ısı kaybı (soba dışında)
+const INDOOR_HEAT_RECOVERY := 1.2  # pansiyon içinde saniyede yavaş dolum (ısı hiç düşmez)
 
 # --- Kasaba (Aşama 3) ---
 const AREA_HALF := 125.0              # 250 x 250 m Ladik alanı (binalar, yollar)

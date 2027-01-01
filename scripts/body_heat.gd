@@ -1,7 +1,8 @@
 extends Node
 
-## Vücut ısısı: 0..HEAT_MAX. Dışarıda düşer (tipide daha hızlı),
-## yanan sobanın yanında yükselir. 0 olunca "frozen" sinyali gelir.
+## Vücut ısısı: 0..HEAT_MAX. Dışarıda düşer (tipide daha hızlı).
+## Pansiyon içinde hiç düşmez; yavaşça dolar, yanan sobanın yanında daha
+## hızlı dolar. Yalnız dışarıda 0 olunca "frozen" sinyali gelir.
 
 signal changed(value: float)
 signal frozen
@@ -20,17 +21,16 @@ func update(delta: float, weather_id: String, near_lit_stove: bool, indoors: boo
 	if not alive:
 		return
 	var rate: float
-	if near_lit_stove:
-		rate = GameConfig.HEAT_GAIN_NEAR_STOVE
-	elif indoors:
-		# Pansiyon içinde ısı sistemi çalışır; sobadan uzakta yavaş düşer.
-		rate = -GameConfig.INDOOR_HEAT_DRAIN
+	if indoors:
+		# Pansiyon içinde ısı asla düşmez: sobadan uzakta yavaş, yanında hızlı dolar.
+		rate = GameConfig.HEAT_GAIN_NEAR_STOVE if near_lit_stove else GameConfig.INDOOR_HEAT_RECOVERY
 	else:
+		# Dışarıdaki soğuk aynı: hava durumuna göre ısı kaybı.
 		rate = -float(GameConfig.WEATHER[weather_id]["heat_drain"])
 	var next := clampf(value + rate * delta, 0.0, GameConfig.HEAT_MAX)
 	if next != value:
 		value = next
 		changed.emit(value)
-	if value <= 0.0:
+	if not indoors and value <= 0.0:
 		alive = false
 		frozen.emit()
