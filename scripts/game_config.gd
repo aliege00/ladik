@@ -12,8 +12,8 @@ const WALK_SPEED := 3.5          # m/s
 const GRAVITY := 9.8
 const PITCH_LIMIT := 1.4835      # yaklaşık 85 derece
 const START_PITCH := -0.08
-# Başlangıç: Gaziler Cd. üzerinde, merkezin batısı (zemin yüksekliği data/ladik_area.json'dan).
-const SPAWN_POSITION := Vector3(-18.0, -0.06, 6.0)
+# Başlangıç: pansiyonun 1. katındaki yatakhane (PansiyonConfig.SPAWN_* bunu kullanır).
+const SPAWN_POSITION := Vector3(-46.1, 3.22, 31.8)
 
 # --- Dokunmatik kontroller ---
 const STICK_RADIUS := 96.0        # görüntü alanı koordinatı (1280x720 taban)
@@ -85,6 +85,7 @@ const SNOW_SPAWN_HEIGHT := 9.0   # kutu oyuncunun kaç metre üstünde doğar
 const HEAT_MAX := 100.0
 const HEAT_START := 100.0
 const HEAT_GAIN_NEAR_STOVE := 4.0  # yanan soba yanında saniyede kazanç
+const INDOOR_HEAT_DRAIN := 0.1     # pansiyon içinde saniyede ısı kaybı (soba dışında)
 
 # --- Kasaba (Aşama 3) ---
 const AREA_HALF := 125.0              # 250 x 250 m Ladik alanı (binalar, yollar)
@@ -96,8 +97,8 @@ const ROOF_GABLE_MAX := 2.2
 const ROAD_OFFSET := 0.07            # yolların zeminin üstüne kaydırılması (m)
 
 # --- Soba ---
-# Soba, merkeze en yakın binanın (batı duvarı) yanında, başlangıç noktasına 3.6 m.
-const STOVE_POSITION := Vector3(-15.0, -0.05, 2.0)
+# Soba, doğuş yatağhanesinin içindedir (gerçek konum PansiyonConfig.STOVE_LOCAL).
+const STOVE_POSITION := Vector3(-45.6, 3.22, 31.15)
 const STOVE_INTERACT_RANGE := 3.2    # "Yak" düğmesi bu mesafede görünür (m)
 const STOVE_WOOD_START := 3          # başlangıçtaki odun sayısı (Aşama 4'te envanter)
 const STOVE_BURN_SECONDS_PER_WOOD := 45.0

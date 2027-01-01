@@ -65,3 +65,12 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 - Yükseklik verileri: **Copernicus DEM GLO-30** (© Copernicus DEM; ESA/Airbus, AWS Open Data üzerinden: https://copernicus-dem-30m.s3.amazonaws.com).
 - Atıf oyun içinde sol altta her zaman görünür.
 - Google Maps verisi kullanılmaz.
+
+## Pansiyon (3D model)
+
+- Konum: dünya `(-48.9, 0.15, 34.0)`, 180° dönük; yerel koordinat: giriş (0, 0, 0), +z ileri, +x sağ.
+- Doğuş: 1. kattaki ilk yatakhanede, sobanın yanında.
+- Bütün ölçüler ve yerleşim: `scripts/pansiyon_config.gd`. Kurucu: `scripts/pansiyon.gd`; parçalar `pansiyon_parts.gd`, mobilya `pansiyon_furniture.gd`, materyal `pansiyon_materials.gd`, mesh yardımcıları `pansiyon_geometry.gd`.
+- 3 katın krokisi: [docs/kroki.svg](docs/kroki.svg).
+- Yemekhane kapısı z 38'de (koridorun kuzey ucu); etüt salonları 1. ve 2. katta koridorun doğusunda (z 34.8..67.7, bordo çift kapı); banyo ve tuvalet üst katlarda güney koridorun ucunda karşılıklı.
+- Telefonda test: menüden başla → yatakhaneden çık → koridor → merdiven → zemin kat → yemekhane → geri dön → merdivenle 2. kata çık → etüt koridoru → banyo/tuvalet.

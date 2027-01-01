@@ -1,0 +1,257 @@
+class_name PansiyonParts
+extends RefCounted
+
+## Pansiyon modüler parçaları: kapı/pencere boşluklu duvar, pencere, kapı kasası,
+## açık kapı kanadı, korkuluk. Hepsi PansiyonGeometry'ye ekler.
+
+const C_FRAME_WHITE := Color(0.92, 0.92, 0.90)
+const C_DARK_WOOD := Color(0.20, 0.13, 0.08)
+const C_BORDO := Color(0.42, 0.10, 0.14)
+const C_BORDO_DARK := Color(0.32, 0.07, 0.10)
+const C_WHITE := Color(0.93, 0.93, 0.91)
+const C_STEEL := Color(0.64, 0.67, 0.70)
+const FLOOR_HEIGHT := 3.2
+
+
+## Boşluğun alt kenarı bir kat kotunda mı (kapı/açıklık)? Pencere değilse kapıdır.
+static func _is_door_bottom(v0: float) -> bool:
+	var lvl := roundf(v0 / FLOOR_HEIGHT) * FLOOR_HEIGHT
+	return absf(v0 - lvl) <= 0.06
+
+
+## Dış/boşluklu duvar (z boyunca uzanır; x aralığı x0..x1).
+## openings: [[u0, u1, v0, v1], ...] (u = z, v = mutlak y).
+## Görsel parçalar tam yükseklikte; çarpışma kat kat (her kat kotunda) hesaplanır:
+## pencereler geçilmez, kat kotundaki kapı/açıklıklar açıktır.
+static func wall_z(geo: PansiyonGeometry, key: String, x0: float, x1: float, z0: float, z1: float,
+		y0: float, y1: float, openings: Array = [], band_key: String = "", band_h: float = 0.0,
+		base_y: float = 0.0, collide: bool = true) -> void:
+	var ops := _prepare(openings, z0, z1, y0, y1)
+	var cursor := z0
+	for op in ops:
+		if op[0] > cursor + 0.001:
+			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, cursor, op[0], y0, y1, false)
+		if op[2] > y0 + 0.001:
+			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, op[0], op[1], y0, op[2], false)
+		if op[3] < y1 - 0.001:
+			_piece_z(geo, key, band_key, band_h, base_y, x0, x1, op[0], op[1], op[3], y1, false)
+		cursor = maxf(cursor, op[1])
+	if cursor < z1 - 0.001:
+		_piece_z(geo, key, band_key, band_h, base_y, x0, x1, cursor, z1, y0, y1, false)
+	if collide:
+		for c in _colliders(z0, z1, y0, y1, ops):
+			geo.add_collider(x0, x1, c[2], c[3], c[0], c[1])
+
+
+## Duvar (x boyunca uzanır; z aralığı z0..z1).
+static func wall_x(geo: PansiyonGeometry, key: String, z0: float, z1: float, x0: float, x1: float,
+		y0: float, y1: float, openings: Array = [], band_key: String = "", band_h: float = 0.0,
+		base_y: float = 0.0, collide: bool = true) -> void:
+	var ops := _prepare(openings, x0, x1, y0, y1)
+	var cursor := x0
+	for op in ops:
+		if op[0] > cursor + 0.001:
+			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, cursor, op[0], y0, y1, false)
+		if op[2] > y0 + 0.001:
+			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, op[0], op[1], y0, op[2], false)
+		if op[3] < y1 - 0.001:
+			_piece_x(geo, key, band_key, band_h, base_y, z0, z1, op[0], op[1], op[3], y1, false)
+		cursor = maxf(cursor, op[1])
+	if cursor < x1 - 0.001:
+		_piece_x(geo, key, band_key, band_h, base_y, z0, z1, cursor, x1, y0, y1, false)
+	if collide:
+		for c in _colliders(x0, x1, y0, y1, ops):
+			geo.add_collider(c[0], c[1], c[2], c[3], z0, z1)
+
+
+## Kat kat çarpışma aralıkları: [[u0, u1, v0, v1], ...]. Pencere dolu, kapı boş.
+static func _colliders(u_min: float, u_max: float, y0: float, y1: float, ops: Array) -> Array:
+	var out: Array = []
+	var k0 := int(floor(y0 / FLOOR_HEIGHT))
+	var k1 := int(ceil(y1 / FLOOR_HEIGHT))
+	for k in range(k0, k1):
+		var b0 := maxf(y0, k * FLOOR_HEIGHT)
+		var b1 := minf(y1, (k + 1) * FLOOR_HEIGHT)
+		if b1 <= b0 + 0.001:
+			continue
+		var gaps: Array = []
+		for op in ops:
+			if op[2] < b1 - 0.001 and op[3] > b0 + 0.001 and _is_door_bottom(op[2]) and absf(op[2] - k * FLOOR_HEIGHT) <= 0.06:
+				gaps.append([op[0], op[1]])
+		gaps.sort_custom(func(a, b): return a[0] < b[0])
+		var cur := u_min
+		for g in gaps:
+			if g[0] > cur + 0.001:
+				out.append([cur, g[0], b0, b1])
+			cur = maxf(cur, g[1])
+		if cur < u_max - 0.001:
+			out.append([cur, u_max, b0, b1])
+	return out
+
+
+static func _prepare(openings: Array, u_min: float, u_max: float, y0: float, y1: float) -> Array:
+	var out: Array = []
+	for o in openings:
+		var u0: float = clampf(o[0], u_min, u_max)
+		var u1: float = clampf(o[1], u_min, u_max)
+		var v0: float = clampf(o[2], y0, y1)
+		var v1: float = clampf(o[3], y0, y1)
+		if u1 > u0 + 0.001 and v1 > v0 + 0.001:
+			out.append([u0, u1, v0, v1])
+	out.sort_custom(func(a, b): return a[0] < b[0])
+	return out
+
+
+static func _piece_z(geo: PansiyonGeometry, key: String, band_key: String, band_h: float, base_y: float,
+		x0: float, x1: float, u0: float, u1: float, v0: float, v1: float, collide: bool) -> void:
+	if band_h > 0.0 and band_key != "":
+		var cut := base_y + band_h
+		if v0 < cut and v1 > cut:
+			geo.add_box(band_key, x0, x1, v0, cut, u0, u1)
+			geo.add_box(key, x0, x1, cut, v1, u0, u1)
+		elif v1 <= cut + 0.001:
+			geo.add_box(band_key, x0, x1, v0, v1, u0, u1)
+		else:
+			geo.add_box(key, x0, x1, v0, v1, u0, u1)
+	else:
+		geo.add_box(key, x0, x1, v0, v1, u0, u1)
+	if collide:
+		geo.add_collider(x0, x1, v0, v1, u0, u1)
+
+
+static func _piece_x(geo: PansiyonGeometry, key: String, band_key: String, band_h: float, base_y: float,
+		z0: float, z1: float, u0: float, u1: float, v0: float, v1: float, collide: bool) -> void:
+	if band_h > 0.0 and band_key != "":
+		var cut := base_y + band_h
+		if v0 < cut and v1 > cut:
+			geo.add_box(band_key, u0, u1, v0, cut, z0, z1)
+			geo.add_box(key, u0, u1, cut, v1, z0, z1)
+		elif v1 <= cut + 0.001:
+			geo.add_box(band_key, u0, u1, v0, v1, z0, z1)
+		else:
+			geo.add_box(key, u0, u1, v0, v1, z0, z1)
+	else:
+		geo.add_box(key, u0, u1, v0, v1, z0, z1)
+	if collide:
+		geo.add_collider(u0, u1, v0, v1, z0, z1)
+
+
+## Z yönündeki duvarda pencere: boşluğa cam + beyaz çerçeve.
+static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u1: float,
+		v0: float, v1: float, key_frame: String = "flat") -> void:
+	var xm := (wx0 + wx1) * 0.5
+	geo.add_box("glass", xm - 0.015, xm + 0.015, v0 + 0.05, v1 - 0.05, u0 + 0.05, u1 - 0.05)
+	var f := 0.07
+	var a := xm - 0.045
+	var b := xm + 0.045
+	geo.add_box(key_frame, a, b, v0, v0 + f, u0, u1, C_FRAME_WHITE)
+	geo.add_box(key_frame, a, b, v1 - f, v1, u0, u1, C_FRAME_WHITE)
+	geo.add_box(key_frame, a, b, v0, v1, u0, u0 + f, C_FRAME_WHITE)
+	geo.add_box(key_frame, a, b, v0, v1, u1 - f, u1, C_FRAME_WHITE)
+	var mid := (u0 + u1) * 0.5
+	geo.add_box(key_frame, a, b, v0, v1, mid - 0.03, mid + 0.03, C_FRAME_WHITE)
+
+
+## X yönündeki duvarda pencere.
+static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u1: float,
+		v0: float, v1: float, key_frame: String = "flat") -> void:
+	var zm := (wz0 + wz1) * 0.5
+	geo.add_box("glass", u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, zm - 0.015, zm + 0.015)
+	var f := 0.07
+	var a := zm - 0.045
+	var b := zm + 0.045
+	geo.add_box(key_frame, u0, u1, v0, v0 + f, a, b, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0, u1, v1 - f, v1, a, b, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0, u0 + f, v0, v1, a, b, C_FRAME_WHITE)
+	geo.add_box(key_frame, u1 - f, u1, v0, v1, a, b, C_FRAME_WHITE)
+	var mid := (u0 + u1) * 0.5
+	geo.add_box(key_frame, mid - 0.03, mid + 0.03, v0, v1, a, b, C_FRAME_WHITE)
+
+
+## Z yönündeki duvarda kapı kasası (boşluk zaten duvarda açık).
+static func door_frame_z(geo: PansiyonGeometry, x0: float, x1: float, u0: float, u1: float,
+		v1: float, color: Color = C_DARK_WOOD) -> void:
+	var f := 0.07
+	var a := x0 - 0.02
+	var b := x1 + 0.02
+	geo.add_box("flat", a, b, 0.0, v1, u0 - f, u0, color)
+	geo.add_box("flat", a, b, 0.0, v1, u1, u1 + f, color)
+	geo.add_box("flat", a, b, v1, v1 + f, u0 - f, u1 + f, color)
+
+
+## X yönündeki duvarda kapı kasası.
+static func door_frame_x(geo: PansiyonGeometry, z0: float, z1: float, u0: float, u1: float,
+		v1: float, color: Color = C_DARK_WOOD) -> void:
+	var f := 0.07
+	var a := z0 - 0.02
+	var b := z1 + 0.02
+	geo.add_box("flat", u0 - f, u0, 0.0, v1, a, b, color)
+	geo.add_box("flat", u1, u1 + f, 0.0, v1, a, b, color)
+	geo.add_box("flat", u0 - f, u1 + f, v1, v1 + f, a, b, color)
+
+
+## Kapı kanadı (duvar z yönünde; duvarın x0..x1'i). Kanat, hinge_u'dan
+## open_sign yönüne (+x/-x) doğru 90 derece açık durur.
+static func open_leaf_z(geo: PansiyonGeometry, wall_x_face: float, open_sign: float, hinge_u: float,
+		leaf_len: float, v_top: float, color: Color = C_DARK_WOOD, y0: float = 0.0) -> void:
+	var xa := wall_x_face
+	var xb := wall_x_face + open_sign * leaf_len
+	var x0 := minf(xa, xb)
+	var x1 := maxf(xa, xb)
+	geo.add_box("flat", x0, x1, y0 + 0.02, y0 + v_top, hinge_u - 0.025, hinge_u + 0.025, color)
+
+
+## Z yönünde korkuluk (düz): bordo küpeşte + beyaz dikmeler.
+static func railing_z(geo: PansiyonGeometry, x: float, z0: float, z1: float, y: float,
+		height: float = 1.05, collide: bool = true, color: Color = C_BORDO) -> void:
+	geo.add_box("flat", x - 0.045, x + 0.045, y + height - 0.06, y + height, z0, z1, color)
+	geo.add_box("flat", x - 0.025, x + 0.025, y + 0.06, y + 0.10, z0, z1, C_WHITE)
+	var n := maxi(int(ceil((z1 - z0) / 0.16)), 1)
+	for i in n + 1:
+		var z := z0 + (z1 - z0) * float(i) / float(n)
+		geo.add_box("flat", x - 0.02, x + 0.02, y, y + height - 0.06, z - 0.02, z + 0.02, C_WHITE)
+	if collide:
+		geo.add_collider(x - 0.05, x + 0.05, y - 0.05, y + height, z0, z1)
+
+
+## X yönünde korkuluk (düz).
+static func railing_x(geo: PansiyonGeometry, z: float, x0: float, x1: float, y: float,
+		height: float = 1.05, collide: bool = true, color: Color = C_BORDO) -> void:
+	geo.add_box("flat", x0, x1, y + height - 0.06, y + height, z - 0.045, z + 0.045, color)
+	geo.add_box("flat", x0, x1, y + 0.06, y + 0.10, z - 0.025, z + 0.025, C_WHITE)
+	var n := maxi(int(ceil((x1 - x0) / 0.16)), 1)
+	for i in n + 1:
+		var x := x0 + (x1 - x0) * float(i) / float(n)
+		geo.add_box("flat", x - 0.02, x + 0.02, y, y + height - 0.06, z - 0.02, z + 0.02, C_WHITE)
+	if collide:
+		geo.add_collider(x0, x1, y - 0.05, y + height, z - 0.05, z + 0.05)
+
+
+## Eğimli merdiven korkuluğu (z boyunca yükselir; x sabit).
+static func sloped_railing_z(geo: PansiyonGeometry, x: float, z0: float, z1: float, y0: float, y1: float,
+		height: float = 0.95, collide: bool = true, color: Color = C_BORDO) -> void:
+	var a := x - 0.045
+	var b := x + 0.045
+	var h0 := y0 + height
+	var h1 := y1 + height
+	# küpeşte (eğimli kiriş)
+	geo.add_quad("flat", Vector3(b, h0 - 0.07, z0), Vector3(b, h0, z0), Vector3(b, h1, z1), Vector3(b, h1 - 0.07, z1),
+		Vector3(1, 0, 0), [Vector2(z0, h0), Vector2(z0, h0), Vector2(z1, h1), Vector2(z1, h1)], color)
+	geo.add_quad("flat", Vector3(a, h0, z0), Vector3(a, h0 - 0.07, z0), Vector3(a, h1 - 0.07, z1), Vector3(a, h1, z1),
+		Vector3(-1, 0, 0), [Vector2(z0, h0), Vector2(z0, h0), Vector2(z1, h1), Vector2(z1, h1)], color)
+	var nrm := Vector3(0, (z1 - z0), -(y1 - y0)).normalized()
+	geo.add_quad("flat", Vector3(a, h0, z0), Vector3(b, h0, z0), Vector3(b, h1, z1), Vector3(a, h1, z1),
+		nrm, [Vector2(z0, h0), Vector2(z0, h0), Vector2(z1, h1), Vector2(z1, h1)], color)
+	# beyaz dikmeler
+	var n := maxi(int(ceil((z1 - z0) / 0.16)), 1)
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var z := lerpf(z0, z1, t)
+		var y := lerpf(y0, y1, t)
+		geo.add_box("flat", x - 0.02, x + 0.02, y, y + height - 0.07, z - 0.02, z + 0.02, C_WHITE)
+	# eğik alt kayıt
+	var zc := (z0 + z1) * 0.5
+	var yc := (y0 + y1) * 0.5
+	geo.add_box("flat", x - 0.02, x + 0.02, yc + 0.06, yc + 0.12, zc - 0.05, zc + 0.05, C_WHITE)
+	if collide:
+		geo.add_collider(x - 0.06, x + 0.06, minf(y0, y1) - 0.1, maxf(y0, y1) + height, z0, z1)

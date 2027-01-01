@@ -6,10 +6,19 @@ extends CharacterBody3D
 
 var _move_input := Vector2.ZERO
 var _pitch := GameConfig.START_PITCH
+var spawn_position := GameConfig.SPAWN_POSITION
+var spawn_yaw := 0.0
 
 
 func _ready() -> void:
 	camera_pivot.rotation.x = _pitch
+
+
+## Doğuş noktası (pansiyon yatakhanesi) ve bakış yönü.
+func set_spawn(pos: Vector3, yaw: float) -> void:
+	spawn_position = pos
+	spawn_yaw = yaw
+	reset_pose()
 
 
 ## Joystick değeri: x = sağ/sol, y = aşağı(+)/yukarı(-), uzunluk 0..1.
@@ -26,8 +35,8 @@ func add_look(delta_rad: Vector2) -> void:
 
 ## Yeniden başlatmada başlangıç konumuna ve bakışına döner.
 func reset_pose() -> void:
-	global_position = GameConfig.SPAWN_POSITION
-	rotation = Vector3.ZERO
+	global_position = spawn_position
+	rotation = Vector3(0.0, spawn_yaw, 0.0)
 	velocity = Vector3.ZERO
 	_move_input = Vector2.ZERO
 	_pitch = GameConfig.START_PITCH

@@ -10,15 +10,21 @@ extends Node
 @onready var camera: Camera3D = $"../Player/CameraPivot/Camera3D"
 
 var current_weather := GameConfig.START_WEATHER
+var _snow_amount := 0
+var _pansiyon: Node = null
 
 
 func _ready() -> void:
+	_pansiyon = get_node_or_null("../Pansiyon")
 	apply_weather(GameConfig.START_WEATHER)
 
 
 func _process(_delta: float) -> void:
 	# Kar kutusu oyuncuyu takip eder (parçacıklar dünyada kalır, kutu birlikte gider).
 	snow.global_position = player.global_position + Vector3(0.0, GameConfig.SNOW_SPAWN_HEIGHT, 0.0)
+	# Pansiyonun içinde kar yağmaz (çatı var).
+	var inside: bool = _pansiyon != null and _pansiyon.is_inside(player.global_position)
+	snow.emitting = _snow_amount > 0 and not inside
 
 
 func apply_weather(id: String) -> void:
@@ -63,5 +69,6 @@ func apply_weather(id: String) -> void:
 	mat.scale_max = preset["snow_scale_max"]
 	snow.lifetime = lifetime
 	var amount: int = preset["snow_amount"]
+	_snow_amount = amount
 	snow.amount = amount
 	snow.emitting = amount > 0

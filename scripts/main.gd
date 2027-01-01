@@ -6,6 +6,7 @@ extends Node3D
 @onready var player: CharacterBody3D = $Player
 @onready var sun: DirectionalLight3D = $Sun
 @onready var terrain: Node3D = $Terrain
+@onready var pansiyon: Node3D = $Pansiyon
 @onready var town: Node3D = $Town
 @onready var weather: Node = $Weather
 @onready var stove: Node3D = $Stove
@@ -49,6 +50,10 @@ func _ready() -> void:
 	use_stove_button.visible = false
 	var credits: Dictionary = town.data["attribution"]
 	attribution_label.text = "%s   •   %s" % [credits["map"], credits["elevation"]]
+	# Doğuş: pansiyonun 1. katındaki yatakhane; soba aynı odada.
+	player.set_spawn(pansiyon.spawn_world_position(), pansiyon.spawn_world_yaw())
+	stove.global_position = pansiyon.stove_world_position()
+	pansiyon.update_visibility(player.global_position)
 	_update_weather_button()
 	_update_hud()
 
@@ -64,7 +69,9 @@ func _process(delta: float) -> void:
 			hint_label.visible = false
 
 	_near_stove = player.global_position.distance_to(stove.global_position) <= GameConfig.STOVE_INTERACT_RANGE
-	body_heat.update(delta, weather.current_weather, _near_stove and stove.is_burning())
+	var inside: bool = pansiyon.is_inside(player.global_position)
+	body_heat.update(delta, weather.current_weather, _near_stove and stove.is_burning(), inside)
+	pansiyon.update_visibility(player.global_position)
 	use_stove_button.visible = body_heat.alive and _near_stove
 	use_stove_button.disabled = wood <= 0
 	_update_hud()
