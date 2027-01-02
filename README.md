@@ -6,7 +6,7 @@ Samsun / Ladik'ta karlı kış hayatta kalma oyunu. Godot **4.8-stable**, GDScri
 
 ## Şu anki durum: Aşama C + Gün 1 (Sahne 0–1 — Sistemler + Servis)
 
-**Gün 1 / Yeşilpınar Fen Lisesi (kurgusal)** hikaye sahneleri başladı. Şu an **Sahne 0 — Sistemler** (GameState, tetik alanı, etkileşim düğmesi, altyazı, telefon, ses yöneticisi, 60 sn ipucu, test menüsü) ve **Sahne 1 — Servis** (karlı akşamda minibüs içi; motor, silecek, kısık radyo; durakta kapı açılır, servis uzaklaşır, arka camda bir figür; telefon: Anne "Vardın mı?" — gönderilemiyor) var. Oyun içinde üst ortadaki **"Test Menüsü"** düğmesiyle Sahne 0 veya 1 başlatılır; Sahne 2-8 sırayla eklenecek. Ayrıntı: `docs/GUN1.md`.
+**Gün 1 / Yeşilpınar Fen Lisesi (kurgusal)** hikaye sahneleri başladı. Şu an **Sahne 0 — Sistemler** (GameState, tetik alanı, etkileşim düğmesi, altyazı, telefon, ses yöneticisi, 60 sn ipucu, test menüsü), **Sahne 1 — Servis** (karlı akşamda minibüs içi; motor, silecek, kısık radyo; durakta kapı açılır, servis uzaklaşır, arka camda bir figür; telefon: Anne "Vardın mı?" — gönderilemiyor) ve **Sahne 2 — Yürüyüş** (karlı okul yolu; yanan pencereler ve sallanan kapı lambası yön verir; yarı yolda bir pencere söner; arkada ayak sesi, dönünce durur) var. Oyun içinde üst ortadaki **"Test Menüsü"** düğmesiyle Sahne 0, 1 veya 2 başlatılır; Sahne 3-8 sırayla eklenecek. Ayrıntı: `docs/GUN1.md`.
 
 
 Arayüz pikselli kar/kış temalı: Pixelify Sans yazı tipi (SIL Open Font License, `assets/fonts/OFL.txt`), buz mavisi paneller, ısı çubuğu ve soğukta ekran kenarında don çerçevesi.

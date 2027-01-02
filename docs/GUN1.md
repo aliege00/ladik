@@ -71,8 +71,8 @@ Kaynak istek (olduğu gibi kaydedildi):
 ## Uygulama sırası
 
 - [x] Sahne 0 — Sistemler (onaylandı)
-- [x] Sahne 1 — Servis (onay bekliyor)
-- [ ] Sahne 2 — Yürüyüş
+- [x] Sahne 1 — Servis (onaylandı)
+- [x] Sahne 2 — Yürüyüş (onay bekliyor)
 - [ ] Sahne 3 — Giriş
 - [ ] Sahne 4 — Yemekhane
 - [ ] Sahne 5 — Üst kat
@@ -99,7 +99,7 @@ Her sahne tamamlanınca `main` dalına push edilir ve onay beklenir.
 - **Doğrulanamayanlar**: Seslerin kulakla dinlenmesi, telefon/altyazı/test menüsünün telefonda görsel yerleşimi ve dokunma, 30 FPS, APK.
 
 
-### Sahne 1 — Servis (tamamlandı, onay bekliyor)
+### Sahne 1 — Servis (tamamlandı, onaylandı)
 - **Kurulum**: Sahne Pansiyon'dan uzakta, boşlukta (dünya y=140) kurulur: kar kaplı durak zemini, minibüs içi (koltuklar, direksiyon, gösterge, kayan sağ kapı, tavan ışığı), durak tabelası. Akşam + karlı hava; minibüs içinde kar yağmaz (`Weather.snow_shelter`).
 - **Yolculuk (12 sn)**: Oyuncu yalnızca etrafa bakar; yürüme kilitli (`player.move_locked`). Sesler: motor üğultusu (3D döngü), kısık radyo cızırtısı (3D döngü), her 1.7 sn silecek sesi. Altyazı: karlı akşam servisi + silecek/radyo.
 - **Telefon**: `Anne — Vardın mı?` mesajı, durum `Gönderilemiyor`; ağ `SİNYAL YOK`, pil 41. Durakta telefon titrer (`phone_buzz`).
@@ -110,4 +110,16 @@ Her sahne tamamlanınca `main` dalına push edilir ve onay beklenir.
 - **Doğrulama**: `.godot/test_gun1_s1.gd`: 48 kontrol, 0 hata; Sahne 0 testi ve Aşama C gerileme testi 0 hata; headless açılış temiz.
 - **Doğrulanamayanlar**: Minibüs içinin, kapının, figürün ve durağın görsel görünümü; seslerin kulakla dinlenmesi; telefon/dokunma; 30 FPS; APK.
 
-Sonraki adım: Sahne 2 — Yürüyüş.
+Sonraki adım: Sahne 3 — Giriş.
+
+
+### Sahne 2 — Yürüyüş (tamamlandı, onay bekliyor)
+- **Kurulum**: Sahne Pansiyon'dan uzakta, boşlukta (dünya y=160) kurulur: kar kaplı zemin, sıkıştırılmış kar izi (okul yolu), çit direkleri ve çamlar; 34 m genişliğinde okul binası ön yüzü (12 yanan pencere, karanlık giriş), bahçe kapısı (iki sütun + kiriş) ve kirişe asılı sallanan lamba (gövde + turuncu ışık birlikte sallanır). Akşam + karlı hava; kar yağar (`snow_shelter=false`).
+- **Yürüyüş**: Oyuncu yolun başından (dünya z=+8) okul kapısına doğru yürür (yürüme açık, ~58 m). Yanan pencereler ve sallanan kapı lambası yön verir. Altyazı: karlı okul yolu + ayak izleri.
+- **Yarı yol**: Yol ortasındaki `scene2_halfway` tetiği geçilince bir pencerenin ışığı söner (kilit pencerenin ışıması kapanır, rengi karartılır; diğer 11 pencere yanmaya devam eder). Bayrak: `scene2_halfway`, `scene2_window_off`. Altyazı: “Yarı yolda bir pencerenin ışığı söndü.” + “Arkanda karda ayak sesleri.”
+- **Arkada ayak sesi**: Yarı yoldan sonra her 1.15 sn oyuncunun 4.2 m arkasında `footstep_snow` (3D) çalar. Bayrak: `scene2_steps_started`. Oyuncu geriye (başlangıca, +z yönüne) dönünce ses durur (bayrak `scene2_steps_stopped`); tekrar ileri dönünce 1.2 sn sonra yeniden başlar.
+- **Okul kapısı**: `scene2_gate` tetiğine varınca ayak sesi kesilir, bayrak `scene2_reached_gate`; altyazı: “Okul kapısı. Yukarıda lamba sallanıyor. İçeriden kimse görünmüyor.” (Sahne 3 girişi buradan başlayacak.)
+- **Telefon**: `Anne — Vardın mı?`, durum `Gönderilemiyor`, ağ `SİNYAL YOK`, pil 39.
+- **Test menüsü**: `AVAILABLE_SCENES = [0, 1, 2]`; Sahne 3-8 “yakında” kilitli. Sahne değişince lamba, tetikler ve ayak sesi durumu temizlenir.
+- **Doğrulama**: `.godot/test_gun1_s2.gd`: 55 kontrol, 0 hata; Sahne 0 (62), Sahne 1 (48) ve Aşama C (68) gerileme testleri 0 hata; headless açılış temiz.
+- **Doğrulanamayanlar**: Yolun, okul ön yüzünün, pencerelerin, kapının ve sallanan lambanın görsel görünümü; ayak sesinin kulakla dinlenmesi; telefon/dokunma; 30 FPS; APK.

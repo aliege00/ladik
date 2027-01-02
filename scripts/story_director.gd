@@ -1,7 +1,7 @@
 extends Node3D
 
-## Gun 1 sahne yoneticisi. Su an Sahne 0 (Sistemler) ve Sahne 1 (Servis) kurulu.
-## Sahneler test menusunden baslatilir; 2-8 sirayla eklenecek.
+## Gun 1 sahne yoneticisi. Su an Sahne 0 (Sistemler), Sahne 1 (Servis) ve Sahne 2 (Yuruyus) kurulu.
+## Sahneler test menusunden baslatilir; 3-8 sirayla eklenecek.
 
 signal story_mode_changed(active: bool)
 signal phone_opened()
@@ -9,8 +9,9 @@ signal phone_opened()
 const SCENE_TITLES := {
 	0: "GÜN 1 • Sahne 0 — Sistemler",
 	1: "GÜN 1 • Sahne 1 — Servis",
+	2: "GÜN 1 • Sahne 2 — Yürüyüş",
 }
-const READY_SCENES := [0, 1]
+const READY_SCENES := [0, 1, 2]
 const SCENE0_SPAWN_LOCAL := Vector3(0.0, 0.02, 1.4)
 const SCENE0_SPAWN_YAW_LOCAL_DEG := 180.0
 const SCENE0_PAD_LOCAL := Vector3(0.0, 0.03, 4.0)
@@ -25,6 +26,16 @@ const SCENE1_WIPER_INTERVAL := 1.7
 const SCENE1_DOOR_SLIDE := 1.35
 const SCENE1_LEAVE_SECONDS := 4.5
 const SCENE1_LEAVE_DISTANCE := 46.0
+
+# Sahne 2: karlı okul yolu; oyuncu duraktan okulun kapısına yürür (boslukta, y=160).
+const SCENE2_ORIGIN := Vector3(0.0, 160.0, 0.0)
+const SCENE2_PLAYER_LOCAL := Vector3(0.0, 0.02, 8.0)
+const SCENE2_HALFWAY_LOCAL := Vector3(0.0, 1.0, -21.0)
+const SCENE2_GATE_LOCAL := Vector3(0.0, 1.0, -48.5)
+const SCENE2_STEP_INTERVAL := 1.15
+const SCENE2_STEP_BEHIND := 4.2
+const SCENE2_TURN_DOT := 0.55
+const SCENE2_STEP_RESUME_DELAY := 1.2
 
 var active := false
 var current_scene := -1
@@ -60,6 +71,22 @@ var _scene1_ride_left := 0.0
 var _scene1_wiper_timer := 0.0
 var _scene1_door_t := 0.0
 var _scene1_leave_t := 0.0
+
+# Sahne 2 durumu.
+var _scene2_phase := "none"
+var _scene2_lamp_pivot: Node3D = null
+var _scene2_key_window: MeshInstance3D = null
+var _scene2_key_window_mat: StandardMaterial3D = null
+var _scene2_windows: Array = []
+var _scene2_halfway_trigger: StoryTrigger = null
+var _scene2_gate_trigger: StoryTrigger = null
+var _scene2_window_lit := true
+var _scene2_lamp_time := 0.0
+var _scene2_steps_active := false
+var _scene2_steps_paused := false
+var _scene2_steps_timer := 0.0
+var _scene2_steps_count := 0
+var _scene2_steps_resume_delay := 0.0
 
 
 func _ready() -> void:
@@ -107,6 +134,8 @@ func start_scene(scene_id: int) -> void:
 			_setup_scene_0()
 		1:
 			_setup_scene_1()
+		2:
+			_setup_scene_2()
 
 
 func _capture_free_roam_state() -> void:
@@ -119,6 +148,8 @@ func _capture_free_roam_state() -> void:
 func _clear_scene() -> void:
 	if current_scene == 1:
 		_cleanup_scene_1()
+	if current_scene == 2:
+		_cleanup_scene_2()
 	_ui.hide_interaction()
 	if _content != null and is_instance_valid(_content):
 		remove_child(_content)
@@ -510,6 +541,244 @@ func _cleanup_scene_1() -> void:
 	_scene1_phase = "none"
 
 
+# ---------------------------------------------------------------- Sahne 2: Yuruyus
+
+func _setup_scene_2() -> void:
+	# Aksam, hafif kar. Karlı okul yolu; yanan pencereler ve sallanan kapı lambası yön verir.
+	_weather.set_time_of_day("evening")
+	_weather.apply_weather("snowy")
+	_main.lamps_on = false
+	_lighting.set_lamps_on(false)
+	_main._update_time_buttons()
+
+	_ui.subtitle.clear()
+	_ui.phone.clear_messages()
+	_ui.phone.clear_gallery()
+	_ui.phone.set_network("SİNYAL YOK", false)
+	_ui.phone.set_battery(39)
+	_ui.phone.set_title("MESAJLAR")
+	_ui.phone.add_message("Anne", "Vardın mı?", "Gönderilemiyor")
+	_ui.set_phone_available(true)
+
+	_weather.snow_shelter = false
+	_player.move_locked = false
+	_player.set_move_input(Vector2.ZERO)
+	_player.set_spawn(SCENE2_ORIGIN + SCENE2_PLAYER_LOCAL, 0.0)
+
+	_scene2_phase = "walk"
+	_scene2_window_lit = true
+	_scene2_lamp_time = 0.0
+	_scene2_steps_active = false
+	_scene2_steps_paused = false
+	_scene2_steps_timer = 0.0
+	_scene2_steps_count = 0
+	_scene2_steps_resume_delay = 0.0
+	_build_scene_2_props()
+
+	_ui.subtitle.say("Kar altında okula giden yol. Yanan pencereler ve kapıdaki sallanan lamba yön veriyor.", 4.2)
+	_ui.subtitle.say("Ayak izlerin karda tek başına uzanıyor.", 3.2)
+	idle_hint.start(_player, "hint")
+
+
+func _s2_window(window_name: String, pos: Vector3, lit: bool, mat: StandardMaterial3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = window_name
+	mi.mesh = BoxMesh.new()
+	(mi.mesh as BoxMesh).size = Vector3(2.0, 1.7, 0.08)
+	if mat == null:
+		mat = _make_material(Color(0.06, 0.07, 0.09))
+		if lit:
+			mat.albedo_color = Color(0.98, 0.86, 0.55)
+			mat.emission_enabled = true
+			mat.emission = Color(1.0, 0.82, 0.48)
+			mat.emission_energy_multiplier = 1.6
+	mi.mesh.material = mat
+	mi.position = pos
+	_content.add_child(mi)
+	return mi
+
+
+func _build_scene_2_props() -> void:
+	_content = Node3D.new()
+	_content.name = "Scene2_Content"
+	add_child(_content)
+	_scene2_windows = []
+
+	# Kar kaplı zemin ve okul yoluna giden sıkıştırılmış kar izi.
+	var ground := _s1_box(_content, "PathGround", Vector3(60.0, 0.2, 100.0), SCENE2_ORIGIN + Vector3(0.0, -0.1, -22.0), Color(0.80, 0.84, 0.90))
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_s1_collider(_content, "PathGroundBody", Vector3(60.0, 0.2, 100.0), SCENE2_ORIGIN + Vector3(0.0, -0.1, -22.0))
+	var track := _s1_box(_content, "SnowTrack", Vector3(3.2, 0.014, 60.0), SCENE2_ORIGIN + Vector3(0.0, 0.007, -19.0), Color(0.70, 0.75, 0.82))
+	track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Okul binası ön yüzü (kapı ve yanan pencereler).
+	_s1_box(_content, "SchoolFacade", Vector3(34.0, 8.8, 0.8), SCENE2_ORIGIN + Vector3(0.0, 4.4, -54.4), Color(0.16, 0.17, 0.20))
+	_s1_box(_content, "SchoolRoof", Vector3(35.0, 0.5, 2.4), SCENE2_ORIGIN + Vector3(0.0, 9.0, -54.4), Color(0.56, 0.61, 0.69))
+	_s1_collider(_content, "SchoolFacadeBody", Vector3(34.0, 8.8, 0.8), SCENE2_ORIGIN + Vector3(0.0, 4.4, -54.4))
+
+	# Pencereler: iki sıra, altısı yanıyor. Kilit pencere yarı yolda söner.
+	var wi := 0
+	for floor_y in [2.4, 6.2]:
+		for sx in [-12.6, -8.4, -4.2, 4.2, 8.4, 12.6]:
+			var is_key: bool = is_equal_approx(floor_y, 6.2) and is_equal_approx(sx, -4.2)
+			var wpos := SCENE2_ORIGIN + Vector3(sx, floor_y, -53.96)
+			var w: MeshInstance3D
+			if is_key:
+				_scene2_key_window_mat = _make_material(Color(0.98, 0.86, 0.55), Color(1.0, 0.82, 0.48), 1.6)
+				w = _s2_window("KeyWindow", wpos, true, _scene2_key_window_mat)
+				_scene2_key_window = w
+			else:
+				w = _s2_window("LitWindow_%d" % wi, wpos, true)
+			w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_scene2_windows.append(w)
+			wi += 1
+
+	# Karanlık okul girişi (Sahne 3 için yer).
+	_s1_box(_content, "SchoolDoorway", Vector3(2.6, 3.4, 0.1), SCENE2_ORIGIN + Vector3(0.0, 1.7, -53.95), Color(0.03, 0.03, 0.04))
+
+	# Bahçe kapısı: iki sütun ve üstteki kiriş.
+	_s1_box(_content, "GatePostL", Vector3(0.45, 3.6, 0.45), SCENE2_ORIGIN + Vector3(-2.3, 1.8, -50.6), Color(0.22, 0.24, 0.28))
+	_s1_box(_content, "GatePostR", Vector3(0.45, 3.6, 0.45), SCENE2_ORIGIN + Vector3(2.3, 1.8, -50.6), Color(0.22, 0.24, 0.28))
+	_s1_box(_content, "GateBeam", Vector3(5.4, 0.3, 0.4), SCENE2_ORIGIN + Vector3(0.0, 3.6, -50.6), Color(0.22, 0.24, 0.28))
+	# Kapı sütunları gerçek engel.
+	_s1_collider(_content, "GatePostLBody", Vector3(0.45, 3.6, 0.45), SCENE2_ORIGIN + Vector3(-2.3, 1.8, -50.6))
+	_s1_collider(_content, "GatePostRBody", Vector3(0.45, 3.6, 0.45), SCENE2_ORIGIN + Vector3(2.3, 1.8, -50.6))
+
+	# Sallanan kapı lambası: kirişe asılı, ışık ve gövde birlikte sallanır.
+	_scene2_lamp_pivot = Node3D.new()
+	_scene2_lamp_pivot.name = "GateLampPivot"
+	_scene2_lamp_pivot.position = SCENE2_ORIGIN + Vector3(0.0, 3.45, -50.6)
+	_content.add_child(_scene2_lamp_pivot)
+	_s1_box(_scene2_lamp_pivot, "LampChain", Vector3(0.04, 0.35, 0.04), Vector3(0.0, -0.175, 0.0), Color(0.10, 0.10, 0.11))
+	_s1_box(_scene2_lamp_pivot, "LampBody", Vector3(0.34, 0.30, 0.34), Vector3(0.0, -0.55, 0.0), Color(1.0, 0.85, 0.55), 2.4)
+	var lamp_light := OmniLight3D.new()
+	lamp_light.name = "GateLampLight"
+	lamp_light.position = Vector3(0.0, -0.60, 0.0)
+	lamp_light.light_color = Color(1.0, 0.82, 0.58)
+	lamp_light.light_energy = 2.2
+	lamp_light.omni_range = 14.0
+	_scene2_lamp_pivot.add_child(lamp_light)
+
+	# Yol kenarı çit direkleri ve çamlar (süs; yürümeyi engellemez).
+	var pz := 4.0
+	while pz >= -44.0:
+		_s1_box(_content, "FenceL_%d" % int(-pz), Vector3(0.14, 1.0, 0.14), SCENE2_ORIGIN + Vector3(-2.6, 0.5, pz), Color(0.24, 0.21, 0.19))
+		_s1_box(_content, "FenceR_%d" % int(-pz), Vector3(0.14, 1.0, 0.14), SCENE2_ORIGIN + Vector3(2.6, 0.5, pz), Color(0.24, 0.21, 0.19))
+		pz -= 6.0
+	var tree_spots := [
+		Vector3(-6.0, 0.0, 2.0), Vector3(6.5, 0.0, -3.0), Vector3(-7.0, 0.0, -9.0),
+		Vector3(5.8, 0.0, -14.0), Vector3(-5.6, 0.0, -22.0), Vector3(6.8, 0.0, -27.0),
+		Vector3(-6.4, 0.0, -34.0), Vector3(5.4, 0.0, -39.0), Vector3(-7.2, 0.0, -45.0),
+		Vector3(7.0, 0.0, -47.0),
+	]
+	var ti := 0
+	for spot in tree_spots:
+		var pine := MeshInstance3D.new()
+		pine.name = "Pine%d" % ti
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 1.15
+		cone.height = 3.8
+		cone.radial_segments = 8
+		cone.rings = 2
+		cone.material = _make_material(Color(0.09, 0.20, 0.14))
+		pine.mesh = cone
+		pine.position = SCENE2_ORIGIN + (spot as Vector3) + Vector3(0.0, 1.9, 0.0)
+		_content.add_child(pine)
+		ti += 1
+
+	# Tetikler: yarı yol (pencere söner, ayak sesi başlar) ve okul kapısı (sahne sonu).
+	_scene2_halfway_trigger = StoryTrigger.new().configure(
+		"scene2_halfway", Vector3(6.0, 2.6, 2.0), SCENE2_ORIGIN + SCENE2_HALFWAY_LOCAL, true)
+	_scene2_halfway_trigger.activated.connect(_on_scene2_halfway)
+	_content.add_child(_scene2_halfway_trigger)
+	_scene2_gate_trigger = StoryTrigger.new().configure(
+		"scene2_gate", Vector3(7.0, 3.0, 2.4), SCENE2_ORIGIN + SCENE2_GATE_LOCAL, true)
+	_scene2_gate_trigger.activated.connect(_on_scene2_gate)
+	_content.add_child(_scene2_gate_trigger)
+
+
+func _process_scene_2(delta: float) -> void:
+	# Kapı lambası sallanır (ışık da onunla gider).
+	_scene2_lamp_time += delta
+	if _scene2_lamp_pivot != null:
+		_scene2_lamp_pivot.rotation.z = sin(_scene2_lamp_time * 1.55) * 0.32
+
+	if _scene2_steps_active and not _scene2_steps_paused:
+		if _scene2_steps_resume_delay > 0.0:
+			_scene2_steps_resume_delay -= delta
+		else:
+			_scene2_steps_timer -= delta
+			if _scene2_steps_timer <= 0.0:
+				_scene2_steps_timer = SCENE2_STEP_INTERVAL
+				_play_scene2_step()
+
+	# Oyuncu geriye (başlangıca doğru, +z) dönerse ayak sesi durur.
+	var fwd: Vector3 = -_player.global_transform.basis.z
+	fwd.y = 0.0
+	var facing_back: bool = fwd.length() > 0.01 and fwd.normalized().dot(Vector3(0.0, 0.0, 1.0)) > SCENE2_TURN_DOT
+	if facing_back != _scene2_steps_paused:
+		_scene2_steps_paused = facing_back
+		if facing_back:
+			_scene2_steps_timer = 0.0
+			if _scene2_steps_active:
+				GameState.set_flag("scene2_steps_stopped", true)
+		else:
+			_scene2_steps_resume_delay = SCENE2_STEP_RESUME_DELAY
+
+
+func _play_scene2_step() -> void:
+	_scene2_steps_count += 1
+	var behind: Vector3 = _player.global_position + Vector3(0.0, 0.2, SCENE2_STEP_BEHIND)
+	SoundManager.play_3d("footstep_snow", behind, -7.0, 1.0, 26.0, 4.5)
+
+
+func _on_scene2_halfway(_trigger_id: String) -> void:
+	if not active or current_scene != 2 or _scene2_phase != "walk":
+		return
+	GameState.set_flag("scene2_halfway", true)
+	# Yarı yolda bir pencerenin ışığı söner.
+	_scene2_window_lit = false
+	if _scene2_key_window_mat != null:
+		_scene2_key_window_mat.emission_enabled = false
+		_scene2_key_window_mat.albedo_color = Color(0.04, 0.05, 0.07)
+	GameState.set_flag("scene2_window_off", true)
+	_ui.subtitle.say("Yarı yolda bir pencerenin ışığı söndü.", 3.6)
+	_ui.subtitle.say("Arkanda karda ayak sesleri.", 3.4)
+	# Arkada ayak sesi baslar.
+	_scene2_steps_active = true
+	_scene2_steps_paused = false
+	_scene2_steps_resume_delay = 0.0
+	_scene2_steps_timer = 0.8
+	GameState.set_flag("scene2_steps_started", true)
+	idle_hint.reset_timer()
+
+
+func _on_scene2_gate(_trigger_id: String) -> void:
+	if not active or current_scene != 2 or _scene2_phase == "gate":
+		return
+	_scene2_phase = "gate"
+	_scene2_steps_active = false
+	GameState.set_flag("scene2_reached_gate", true)
+	_ui.subtitle.say("Okul kapısı. Yukarıda lamba sallanıyor. İçeriden kimse görünmüyor.", 4.2)
+	idle_hint.reset_timer()
+
+
+func _cleanup_scene_2() -> void:
+	_scene2_phase = "none"
+	_scene2_lamp_pivot = null
+	_scene2_key_window = null
+	_scene2_key_window_mat = null
+	_scene2_windows = []
+	_scene2_halfway_trigger = null
+	_scene2_gate_trigger = null
+	_scene2_steps_active = false
+	_scene2_steps_paused = false
+	_scene2_steps_timer = 0.0
+	_scene2_steps_count = 0
+	_scene2_steps_resume_delay = 0.0
+
+
 # ---------------------------------------------------------------- etkilesim / modal
 
 func _process(delta: float) -> void:
@@ -518,6 +787,8 @@ func _process(delta: float) -> void:
 	_update_nearest_interaction()
 	if current_scene == 1:
 		_process_scene_1(delta)
+	if current_scene == 2:
+		_process_scene_2(delta)
 
 
 func _update_nearest_interaction() -> void:

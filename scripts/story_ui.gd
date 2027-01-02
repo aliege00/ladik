@@ -23,7 +23,7 @@ const SCENES := [
 	{"id": 7, "name": "Anomali"},
 	{"id": 8, "name": "Gece"},
 ]
-const AVAILABLE_SCENES := [0, 1]
+const AVAILABLE_SCENES := [0, 1, 2]
 const TEST_ACTIONS := [
 	{"id": "subtitle", "name": "Altyazı dene"},
 	{"id": "phone", "name": "Telefonu aç"},

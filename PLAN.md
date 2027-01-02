@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama A, B, C kodlandı. Gün 1 hikaye sahneleri başladı: Sahne 0 (Sistemler) onaylandı; Sahne 1 (Servis) tamamlandı, onay bekliyor; Sahne 2-8 sırada.** (Aşama 1 ve Aşama 2 kabul edildi.)
+> Durum: **Aşama A, B, C kodlandı. Gün 1 hikaye sahneleri başladı: Sahne 0 (Sistemler) ve Sahne 1 (Servis) onaylandı; Sahne 2 (Yürüyüş) tamamlandı, onay bekliyor; Sahne 3-8 sırada.** (Aşama 1 ve Aşama 2 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -116,7 +116,7 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Kabul:** Sahne 0 sistemleri çalışır; test menüsünden başlatılır; 1-8 sıradaki adımlarda açılır.
 
 ### Gün 1 — Sahne 1: Servis
-**Durum: kodlandı, headless test geçti (48 kontrol), onay bekliyor.**
+**Durum: kodlandı, headless test geçti (48 kontrol), kullanıcı onayladı.**
 - **Kurulum** (`scripts/story_director.gd`): Sahne Pansiyon'dan uzakta, boşlukta (dünya y=140) kurulur: kar kaplı durak zemini, minibüs içi (koltuklar, direksiyon, gösterge, kayan sağ kapı, sıcak kabin ışığı, arka camda figür), durak tabelası. Akşam + karlı hava; minibüs içindeyken kar yağmaz (`Weather.snow_shelter`).
 - **Yolculuk (12 sn)**: Oyuncu yalnızca etrafa bakar; yürüme kilitli (`player.move_locked = true`), bakış açık. Sesler: motor üğultusu (3D döngü), kısık radyo cızırtısı (3D döngü), her 1.7 sn silecek sesi. Altyazı: karlı akşam servisi + silecek/radyo.
 - **Telefon**: `Anne — Vardın mı?`, durum `Gönderilemiyor`; ağ `SİNYAL YOK`, pil 41; durakta `phone_buzz`.
@@ -127,6 +127,19 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Doğrulanamayanlar:** Minibüs içinin, kapının, figürün ve durağın görsel görünümü; seslerin kulakla dinlenmesi; telefonda dokunma; 30 FPS; APK.
 - **Telefonda test:** Test Menüsü → “Sahne 1 — Servis” → minibüs içindesin, kar yağmıyor → etrafa bak (yürüyemezsin) → motor, silecek, kısık radyo duyulur → sağ üst “Telefon” → Anne: “Vardın mı?” — “Gönderilemiyor” → ~12 sn sonra kapı sesi, kapı açılır → sağa yürüyüp kapıdan çık → servis uzaklaşır, arka camda biri var → altyazılar → Test Menüsü → “Sahneyi bitir” → serbest oyun geri gelir.
 - **Kabul:** Sahne 1 test menüsünden başlar; oyuncu servis içinde yalnız bakabilir; motor/silecek/radyo sesleri; durakta kapı açılır; inince servis uzaklaşır ve arka camda figür görünür; telefonda Anne mesajı gönderilemiyor.
+
+### Gün 1 — Sahne 2: Yürüyüş
+**Durum: kodlandı, headless test geçti (55 kontrol), onay bekliyor.**
+- **Kurulum** (`scripts/story_director.gd`): Pansiyon'dan uzakta, boşlukta (dünya y=160): kar kaplı zemin + sıkıştırılmış kar izi (okul yolu), çit direkleri, çamlar, okul binası ön yüzü (34 m genişlik; 12 yanan pencere, karanlık giriş), bahçe kapısı (iki sütun + kiriş) ve kirişe asılı sallanan lamba (`GateLampPivot`: gövde + `GateLampLight`, `sin(t·1.55)·0.32` salınım). Akşam + karlı; `snow_shelter=false`.
+- **Yürüyüş**: Oyuncu yol başından (yerel z=+8) okul kapısına (z≈−50) yürür; yürüme açık. Yanan pencereler ve sallanan kapı lambası yön verir.
+- **Yarı yol**: `scene2_halfway` tetiği (yerel z=−21): kilit pencerenin ışığı söner (kendi materyali; emission kapanır, renk karartılır), diğer 11 pencere yanar. Bayraklar `scene2_halfway`, `scene2_window_off`. Altyazı: “Yarı yolda bir pencerenin ışığı söndü.” + “Arkanda karda ayak sesleri.”
+- **Arkada ayak sesi**: Yarı yoldan sonra her 1.15 sn oyuncunun 4.2 m arkasında (dünya +z) `footstep_snow` 3D sesi. Bayrak `scene2_steps_started`. Oyuncu geriye dönerse (ileri yönün +z ile nokta çarpımı > 0.55) ses durur (`scene2_steps_stopped`); ileri dönünce 1.2 sn sonra yeniden başlar.
+- **Okul kapısı**: `scene2_gate` tetiği (yerel z=−48.5): ayak sesi kesilir, bayrak `scene2_reached_gate`; altyazı: “Okul kapısı. Yukarıda lamba sallanıyor. İçeriden kimse görünmüyor.”
+- **Telefon**: Anne “Vardın mı?” — `Gönderilemiyor`; ağ `SİNYAL YOK`, pil 39. Test menüsünde `AVAILABLE_SCENES = [0, 1, 2]`; Sahne 3-8 “yakında” kilitli. Sahne değişince lamba, tetikler ve ayak sesi durumu temizlenir.
+- **Doğrulama:** `.godot/test_gun1_s2.gd`: 55 kontrol, 0 hata (menü, başlatma, telefon, sallanan lamba, 12 yanan pencere, yarı yolda pencere sönmesi, arkada ayak sesi, dönünce durması, geri dönünce başlaması, kapı tetiği, sahne değiştirme, serbest oyuna dönüş). Sahne 0 (62), Sahne 1 (48) ve Aşama C (68) gerileme testleri: 0 hata. Headless açılış temiz.
+- **Doğrulanamayanlar:** Yolun, okul ön yüzünün, pencerelerin, kapının ve sallanan lambanın görsel görünümü; ayak sesinin kulakla dinlenmesi; telefonda dokunma; 30 FPS; APK.
+- **Telefonda test:** Test Menüsü → “Sahne 2 — Yürüyüş” → karlı yoldasın, ileride yanan pencereler ve sallanan kapı lambası → yürü → yarı yolda bir pencere kararır, arkadan karda ayak sesi gelir → geri dön (parmağını sağ yarıda çevir) → ses kesilir → ileri dön → ses yeniden başlar → kapıya yürü → altyazı → Test Menüsü → “Sahneyi bitir” → serbest oyun geri gelir.
+- **Kabul:** Sahne 2 test menüsünden başlar; yanan pencereler ve sallanan kapı lambası yön verir; yarı yolda bir pencerenin ışığı söner; arkada ayak sesi duyulur ve dönünce durur.
 
 ### Aşama 4 — Açlık, susuzluk, envanter, kayıt
 - **Yapılacak:** açlık ve susuzluk değerleri, eşya toplama (odun, yiyecek, su), envanter arayüzü, soba yakıtı envanterden; kayıt sistemi: `user://ladik_save.json`, geçici dosyaya yaz → yeniden adlandır, `version` alanı, arka plana geçince kaydet, açılışta yükle.
@@ -168,3 +181,4 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2027-01-02 | Aşama C: alan Akpınar Fen Lisesi (40.93720, 35.90010; Ladik merkezine 2,67 km) olarak değiştirildi; OSM 47 bina/13 yol, Copernicus DEM 1200x1200 m; 46 bina (1 çakışan çıkarıldı) kalın duvar/eğimli çatı/baca/saçak/derin pencere-kapı ile bina başına ayrı mesh ve kapalı iç; 216 ağaç, 54 m giriş yolu + kaldırım, 8 lavabo, 8 direk, 20 çit; Sabah/Akşam, mavi ay ışığı, açık gölge, 154+8 lamba için 6 Omni + 2 Spot havuzu (en fazla 2 gölge); headless 68 kontrol + Aşama B 0 hata. Aralık verisi (Pansiyon mesh'leri bölge bölge, oda oda değil) ve görsel/FPS doğrulanamadı. |
 | 2027-01-02 | Gün 1 başladı (Yeşilpınar Fen Lisesi, kurgusal): istek `docs/GUN1.md`; Sahne 0 sistemleri (GameState, StoryTrigger, StoryInteraction, SubtitleManager, PhoneUI, SoundManager CC0 + 17 üretilmiş ses, IdleHint 60 sn, StoryUI test menüsü) eklendi; test 62/0, Aşama C 0 hata; görsel/dokunma/ses dinleme/FPS doğrulanamadı. |
 | 2027-01-02 | Sahne 0 kullanıcı onayladı. Sahne 1 (Servis): minibüs içi + durak boşlukta (y=140) kuruldu; yolculukta hareket kilidi (`player.move_locked`), motor/radyo döngüleri, silecek sesi, kapı kayması, çıkış tetiği, uzaklaşan servis ve arka cam figürü; telefon Anne mesajı gönderilemiyor. Test 48/0; Sahne 0 ve Aşama C 0 hata; görsel/ses/dokunma/FPS/APK doğrulanamadı. |
+| 2027-01-02 | Sahne 1 kullanıcı onayladı. Sahne 2 (Yürüyüş): karlı okul yolu boşlukta (y=160), sallanan kapı lambası (döngü `sin(t·1.55)·0.32`), 12 yanan pencere; yarı yolda tetikle bir pencere söner; arkada `footstep_snow` (oyuncu 4.2 m gerisinde, 1.15 sn arayla); oyuncu +z yönüne dönünce (nokta > 0.55) ses durur, ileri dönünce 1.2 sn sonra başlar; kapı tetiği sahneyi bitirir. Test 55/0; S0 62, S1 48, Aşama C 68, hepsi 0 hata; görsel/ses/dokunma/FPS/APK doğrulanamadı. |
