@@ -40,6 +40,25 @@ func add_quad(key: String, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
 		st.add_vertex(pts[i])
 
 
+## Üçgen yüzey (çatı, alınlık). UV verilmezse dünya x/z kullanılır.
+func add_tri(key: String, a: Vector3, b: Vector3, c: Vector3, normal: Vector3,
+		color: Color = Color.WHITE, uvs: Array = []) -> void:
+	var st := _tool(key)
+	_counts[key] += 1
+	var n := normal.normalized()
+	var flip := (b - a).cross(c - a).dot(n) < 0.0
+	var pts := [a, b, c]
+	var idx: Array = [0, 2, 1] if flip else [0, 1, 2]
+	for i in idx:
+		st.set_normal(n)
+		st.set_color(color)
+		if uvs.size() == 3:
+			st.set_uv(uvs[i])
+		else:
+			st.set_uv(Vector2(pts[i].x, pts[i].z))
+		st.add_vertex(pts[i])
+
+
 ## Eksen hizalı kutu; altı yüzü de üretir.
 func add_box(key: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float,
 		color: Color = Color.WHITE) -> void:

@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scripts/frost_frame.gd" id="10_frost"]
 [ext_resource type="Script" path="res://scripts/pixel_bar.gd" id="11_bar"]
 [ext_resource type="Script" path="res://scripts/pansiyon.gd" id="12_pansiyon"]
+[ext_resource type="Script" path="res://scripts/campus.gd" id="13_campus"]
+[ext_resource type="Script" path="res://scripts/lamp_manager.gd" id="14_light"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProcSkyMaterial_1"]
 sky_top_color = Color(0.48, 0.54, 0.62, 1)
@@ -171,8 +173,14 @@ script = ExtResource("8_terrain")
 [node name="Town" type="Node3D" parent="."]
 script = ExtResource("9_town")
 
+[node name="Campus" type="Node3D" parent="."]
+script = ExtResource("13_campus")
+
 [node name="Pansiyon" type="Node3D" parent="."]
 script = ExtResource("12_pansiyon")
+
+[node name="Lighting" type="Node3D" parent="."]
+script = ExtResource("14_light")
 
 [node name="Snow" type="GPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 0)
@@ -336,6 +344,30 @@ offset_bottom = 70.0
 grow_horizontal = 0
 focus_mode = 0
 text = "Hava: Karlı"
+
+[node name="TimeButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 78.0
+offset_right = -12.0
+offset_bottom = 136.0
+grow_horizontal = 0
+focus_mode = 0
+text = "Sabah"
+
+[node name="LampButton" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 144.0
+offset_right = -12.0
+offset_bottom = 202.0
+grow_horizontal = 0
+focus_mode = 0
+text = "Lambalar: Kapalı"
 
 [node name="UseStoveButton" type="Button" parent="UI"]
 visible = false

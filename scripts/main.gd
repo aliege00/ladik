@@ -8,6 +8,8 @@ extends Node3D
 @onready var terrain: Node3D = $Terrain
 @onready var pansiyon: Node3D = $Pansiyon
 @onready var town: Node3D = $Town
+@onready var campus: Node3D = $Campus
+@onready var lighting: Node3D = $Lighting
 @onready var weather: Node = $Weather
 @onready var stove: Node3D = $Stove
 @onready var body_heat: Node = $BodyHeat
@@ -18,6 +20,8 @@ extends Node3D
 @onready var heat_label: Label = $UI/HUD/HeatLabel
 @onready var stove_label: Label = $UI/HUD/StoveLabel
 @onready var weather_button: Button = $UI/WeatherButton
+@onready var time_button: Button = $UI/TimeButton
+@onready var lamp_button: Button = $UI/LampButton
 @onready var use_stove_button: Button = $UI/UseStoveButton
 @onready var interact_button: Button = $UI/InteractButton
 @onready var hint_label: Label = $UI/HintLabel
@@ -30,6 +34,7 @@ var _fps_timer := 0.0
 var _hint_time := 10.0
 var _near_stove := false
 var _near_interact = null
+var lamps_on := false
 
 
 func _ready() -> void:
@@ -39,12 +44,13 @@ func _ready() -> void:
 	for child in $UI.get_children():
 		if child is Control:
 			child.theme = ui_theme
-	# Kış güneşi: alçak açı, gölge kapalı (mobilde 30 FPS için).
-	sun.rotation_degrees = Vector3(-50.0, -35.0, 0.0)
+	# Güneş/ay yönü, rengi ve gölgesi Weather (Sabah/Akşam) tarafından ayarlanır.
 	touch_controls.move_changed.connect(player.set_move_input)
 	touch_controls.look_changed.connect(player.add_look)
-	touch_controls.tap_buttons = [weather_button, use_stove_button, interact_button, restart_button]
+	touch_controls.tap_buttons = [weather_button, time_button, lamp_button, use_stove_button, interact_button, restart_button]
 	weather_button.pressed.connect(_on_weather_pressed)
+	time_button.pressed.connect(_on_time_pressed)
+	lamp_button.pressed.connect(_on_lamp_pressed)
 	use_stove_button.pressed.connect(_on_use_stove_pressed)
 	interact_button.pressed.connect(_on_interact_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
@@ -59,6 +65,10 @@ func _ready() -> void:
 	stove.global_position = pansiyon.stove_world_position()
 	pansiyon.update_visibility(player.global_position)
 	_update_weather_button()
+	# Sabah başlar; lambalar kapalı (Akşam seçilince açılır, düğmeyle de değişir).
+	lamps_on = false
+	lighting.set_lamps_on(false)
+	_update_time_buttons()
 	_update_hud()
 
 
@@ -115,6 +125,31 @@ func _update_hud() -> void:
 	stove_label.text = "Odun: %d   •   Soba: %s" % [wood, stove_text]
 
 
+func _update_time_buttons() -> void:
+	time_button.text = GameConfig.TIME[weather.time_of_day]["name"]
+	lamp_button.text = "Lambalar: Açık" if lamps_on else "Lambalar: Kapalı"
+
+
+func _on_time_pressed() -> void:
+	if not body_heat.alive:
+		return
+	var order: Array = GameConfig.TIME_ORDER
+	var index := order.find(weather.time_of_day)
+	var next: String = order[(index + 1) % order.size()]
+	weather.set_time_of_day(next)
+	lamps_on = bool(GameConfig.TIME[next]["lamps_default"])
+	lighting.set_lamps_on(lamps_on)
+	_update_time_buttons()
+
+
+func _on_lamp_pressed() -> void:
+	if not body_heat.alive:
+		return
+	lamps_on = not lamps_on
+	lighting.set_lamps_on(lamps_on)
+	_update_time_buttons()
+
+
 func _on_weather_pressed() -> void:
 	var order: Array = GameConfig.WEATHER_ORDER
 	var index := order.find(weather.current_weather)
@@ -132,6 +167,8 @@ func _on_use_stove_pressed() -> void:
 
 func _on_frozen() -> void:
 	weather_button.disabled = true
+	time_button.disabled = true
+	lamp_button.disabled = true
 	use_stove_button.visible = false
 	interact_button.visible = false
 	touch_controls.set_controls_enabled(false)
@@ -144,9 +181,15 @@ func _on_restart_pressed() -> void:
 	stove.reset()
 	body_heat.reset()
 	player.reset_pose()
+	weather.time_of_day = GameConfig.START_TIME
 	weather.apply_weather(GameConfig.START_WEATHER)
 	weather_button.disabled = false
+	time_button.disabled = false
+	lamp_button.disabled = false
+	lamps_on = false
+	lighting.set_lamps_on(false)
 	_update_weather_button()
+	_update_time_buttons()
 	death_overlay.visible = false
 	touch_controls.set_controls_enabled(true)
 	_update_hud()

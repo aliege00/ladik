@@ -48,6 +48,7 @@ func _ready() -> void:
 		"corridor_cabinets": 0, "clocks": 0, "fire_extinguishers": 0, "trash_bins": 0,
 		"trays": 0, "pitchers": 0, "serving_counters": 0, "room_numbers": 0, "baseboards": 0,
 		"doors_interactive": 0, "windows_interactive": 0, "eaves": 0, "window_trims": 0,
+		"ceiling_lamps": 0,
 	}
 	_build_shell()
 	for level in C.STOREY_COUNT:
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_build_interactive_windows()
 	_build_shell_doors()
 	_commit_furniture()
+	stats["ceiling_lamps"] = get_lamp_positions().size()
 	_update_visibility(Vector3(C.WORLD_POSITION.x, 50.0, C.WORLD_POSITION.z))
 
 
@@ -70,6 +72,25 @@ func is_inside(world_pos: Vector3) -> bool:
 func floor_at(world_pos: Vector3) -> int:
 	var local := to_local(world_pos)
 	return clampi(int(round(local.y / C.FLOOR_HEIGHT)), 0, C.STOREY_COUNT - 1)
+
+
+## Gercek isik kaynagi olacak tavan lambalarinin dunya konumlari.
+func get_lamp_positions() -> Array:
+	var out: Array = []
+	if not _furn.has("ceil_lamp"):
+		return out
+	for level in _furn["ceil_lamp"]:
+		for zk in _furn["ceil_lamp"][level]:
+			for xf in _furn["ceil_lamp"][level][zk]:
+				out.append({"pos": to_global(xf.origin), "level": level, "zone": zk})
+	return out
+
+
+## Lamba panellerinin parlakligi (acik/kapali).
+func set_lamp_glow(on: bool) -> void:
+	if mats.has("light"):
+		var m: StandardMaterial3D = mats["light"]
+		m.albedo_color = Color(1.0, 0.94, 0.80) if on else Color(0.42, 0.44, 0.48)
 
 
 func spawn_world_position() -> Vector3:
@@ -719,6 +740,10 @@ func _build_shell() -> void:
 	geo.add_collider(C.X_WEST, C.X_EAST, -5.05, -4.6, C.ANNEX_Z0, C.Z_NORTH)
 
 	geo.commit(shell_node, mats, "Shell")
+	# Kabuk gunes/ay isigini keser ve pencere bosluklarindan iceri girer (golge).
+	for ch in shell_node.get_children():
+		if ch is MeshInstance3D:
+			ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var body := geo.commit_colliders(shell_node, "ShellBody")
 	shape_counts["shell"] = body.get_child_count()
 
@@ -758,6 +783,10 @@ func _commit_floor(level: int, fnode: Node3D) -> void:
 		var geo: PansiyonGeometry = _floor_geos[level][zk]
 		if not geo.is_empty():
 			geo.commit(_floor_zones[level][zk], mats, "F%d_%s" % [level, zk])
+			# Doseme/duvar/tavan gunes golgesi icin golge uretir; mobilyalar haric.
+			for ch in _floor_zones[level][zk].get_children():
+				if ch is MeshInstance3D:
+					ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var body := StaticBody3D.new()
 	body.name = "FloorCollision_%d" % level
 	fnode.add_child(body)

@@ -32,7 +32,7 @@ const WEATHER_ORDER := ["clear", "snowy", "blizzard"]
 const WEATHER := {
 	"clear": {
 		"name": "Açık",
-		"fog_far": 220.0,
+		"fog_far": 800.0,
 		"fog_sky_affect": 0.6,
 		"horizon_color": Color(0.80, 0.85, 0.90),
 		"sky_top_color": Color(0.38, 0.50, 0.66),
@@ -47,7 +47,7 @@ const WEATHER := {
 	},
 	"snowy": {
 		"name": "Karlı",
-		"fog_far": 375.0,
+		"fog_far": 650.0,
 		"fog_sky_affect": 0.8,
 		"horizon_color": Color(0.74, 0.78, 0.83),
 		"sky_top_color": Color(0.48, 0.54, 0.62),
@@ -62,7 +62,7 @@ const WEATHER := {
 	},
 	"blizzard": {
 		"name": "Tipi",
-		"fog_far": 45.0,
+		"fog_far": 55.0,
 		"fog_sky_affect": 1.0,
 		"horizon_color": Color(0.60, 0.64, 0.70),
 		"sky_top_color": Color(0.42, 0.46, 0.52),
@@ -74,6 +74,36 @@ const WEATHER := {
 		"snow_fall_speed": 3.2,
 		"snow_wind": Vector3(2.5, 0.0, 1.0),
 		"heat_drain": 1.5,
+	},
+}
+
+# --- Sabah / Akşam (Aşama C) ---
+const START_TIME := "morning"
+const TIME_ORDER := ["morning", "evening"]
+const TIME := {
+	"morning": {
+		"name": "Sabah",
+		"sun_rotation": Vector3(-30.0, 62.0, 0.0),   # alçak sabah güneşi
+		"sun_color": Color(1.0, 0.93, 0.82),
+		"sun_energy_scale": 1.0,
+		"ambient_color": Color(0.76, 0.82, 0.90),
+		"ambient_scale": 1.0,
+		"sky_top": Color(0.40, 0.53, 0.70),
+		"sky_horizon": Color(0.84, 0.86, 0.88),
+		"ground": Color(0.72, 0.74, 0.78),
+		"lamps_default": false,
+	},
+	"evening": {
+		"name": "Akşam",
+		"sun_rotation": Vector3(-24.0, -118.0, 0.0),  # alçak mavi ay ışığı
+		"sun_color": Color(0.50, 0.67, 1.0),
+		"sun_energy_scale": 0.95,
+		"ambient_color": Color(0.30, 0.42, 0.68),
+		"ambient_scale": 0.85,
+		"sky_top": Color(0.035, 0.065, 0.15),
+		"sky_horizon": Color(0.13, 0.21, 0.37),
+		"ground": Color(0.08, 0.12, 0.21),
+		"lamps_default": true,
 	},
 }
 

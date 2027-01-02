@@ -5,8 +5,8 @@ extends RefCounted
 ## Yerel koordinat: giriş (0, 0, 0); +z girişten ileri, +x girişte sağ, +y yukarı.
 
 # --- Dünya yerleşimi ---
-# Gaziler Cd. batısı: OSM binalarıyla çakışmayan, 90 m'lik yeni binaya yetecek yer.
-const WORLD_POSITION := Vector3(-45.9, 2.2, 43.0)
+# Akpınar Fen Lisesi yerleşkesi: OSM binalarıyla çakışmayan yer; y = arazi + 0.85 m.
+const WORLD_POSITION := Vector3(-45.9, 0.85, 43.0)
 const WORLD_ROTATION_Y_DEG := 180.0
 
 # --- Kat ve duvar ölçüleri ---
