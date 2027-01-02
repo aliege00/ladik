@@ -28,6 +28,8 @@ extends Node3D
 @onready var attribution_label: Label = $UI/AttributionLabel
 @onready var death_overlay: Control = $UI/DeathOverlay
 @onready var restart_button: Button = $UI/DeathOverlay/DeathPanel/RestartButton
+@onready var story = $Story
+@onready var story_ui = $StoryUI
 
 var wood := GameConfig.STOVE_WOOD_START
 var _fps_timer := 0.0
@@ -35,6 +37,7 @@ var _hint_time := 10.0
 var _near_stove := false
 var _near_interact = null
 var lamps_on := false
+var story_active := false
 
 
 func _ready() -> void:
@@ -48,6 +51,8 @@ func _ready() -> void:
 	touch_controls.move_changed.connect(player.set_move_input)
 	touch_controls.look_changed.connect(player.add_look)
 	touch_controls.tap_buttons = [weather_button, time_button, lamp_button, use_stove_button, interact_button, restart_button]
+	touch_controls.tap_buttons.append_array(story_ui.get_tap_buttons())
+	story.story_mode_changed.connect(_on_story_mode_changed)
 	weather_button.pressed.connect(_on_weather_pressed)
 	time_button.pressed.connect(_on_time_pressed)
 	lamp_button.pressed.connect(_on_lamp_pressed)
@@ -77,6 +82,8 @@ func _process(delta: float) -> void:
 	if _fps_timer >= 0.5:
 		_fps_timer = 0.0
 		fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+	if story_active:
+		return
 	if _hint_time > 0.0:
 		_hint_time -= delta
 		if _hint_time <= 0.0:
@@ -163,6 +170,23 @@ func _on_use_stove_pressed() -> void:
 		return
 	if stove.add_fuel(GameConfig.STOVE_BURN_SECONDS_PER_WOOD):
 		wood -= 1
+
+
+func _on_story_mode_changed(active: bool) -> void:
+	story_active = active
+	$UI/HUD.visible = not active
+	weather_button.visible = not active
+	time_button.visible = not active
+	lamp_button.visible = not active
+	hint_label.visible = not active
+	frost_frame.visible = not active
+	use_stove_button.visible = false
+	interact_button.visible = false
+	if not active:
+		frost_frame.set_cold(0.0)
+		_update_weather_button()
+		_update_time_buttons()
+		_update_hud()
 
 
 func _on_frozen() -> void:

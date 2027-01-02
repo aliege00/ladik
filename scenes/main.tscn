@@ -13,6 +13,8 @@
 [ext_resource type="Script" path="res://scripts/pansiyon.gd" id="12_pansiyon"]
 [ext_resource type="Script" path="res://scripts/campus.gd" id="13_campus"]
 [ext_resource type="Script" path="res://scripts/lamp_manager.gd" id="14_light"]
+[ext_resource type="Script" path="res://scripts/story_director.gd" id="15_story"]
+[ext_resource type="Script" path="res://scripts/story_ui.gd" id="16_story_ui"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProcSkyMaterial_1"]
 sky_top_color = Color(0.48, 0.54, 0.62, 1)
@@ -487,3 +489,10 @@ offset_bottom = 278.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = "Yeniden Başla"
+
+[node name="Story" type="Node3D" parent="."]
+script = ExtResource("15_story")
+
+[node name="StoryUI" type="CanvasLayer" parent="."]
+layer = 10
+script = ExtResource("16_story_ui")

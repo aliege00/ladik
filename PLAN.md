@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama A, B ve C kodlandı; Aşama C (Akpınar Fen Lisesi çevresi, Sabah/Akşam, gerçek ışıklar ve gölge) telefonda test ve onay bekliyor.** (Aşama 1 ve Aşama 2 kabul edildi.)
+> Durum: **Aşama A, B, C kodlandı. Gün 1 hikaye sahneleri başladı: Sahne 0 (Sistemler) tamamlandı, onay bekliyor; Sahne 1-8 sırada.** (Aşama 1 ve Aşama 2 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -99,6 +99,22 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Telefonda test:** oyun açılır → Sabah başlar, sağ üstte "Sabah", "Lambalar: Kapalı" → "Akşam" düğmesine bas → gökyüzü koyu mavi, ay ışığı mavi, yollar ve kar görünür, lambalar yanar → "Lambalar" düğmesiyle söndür/aç → Pansiyon içinde tavan lambaları odayı aydınlatır; dışarıda en yakın direk lambaları yolu aydınlatır → Pansiyon kapı ve pencerelerini aç/kapat (menteşe + çarpışma) → dışarı çık, giriş yolu boyunca OSM yoluna yürü → kaldırım, çit, lavabolar, direkler, ağaçlı bahçe, uzakta düz karlı çayır ve dağ silüeti görünür → diğer binaların içine girmeye çalış, geçemezsin → Sabah'a dön, güneş ışığı pencereden içeri girsin, gölge düşsün → FPS ~30 mu.
 - **Kabul:** Akpınar Fen Lisesi çevresi gerçek OSM/DEM verisiyle kurulu; bahçe, giriş yolu, lavabolar, kaldırım, direkler, çit, düz karlı çayır ve dağ silüeti görünür; diğer binalar kalın duvarlı, eğimli çatılı, bacalı, saçaklı, derin pencere/kapılı ve içlerine girilmez; Sabah/Akşam seçilebilir, Akşam mavi ay ışığı ve görünür yol; güneş/ay pencere boşluğundan içeri girer ve gölge düşürür; lambalar gerçek ışık verir ve açılıp kapanır; mesh başına 8 Omni/8 Spot sınırı korunur, lamba gölgesi en fazla 2 en yakın lambada; telefonda en az 30 FPS.
 
+### Gün 1 — Sahne 0: Sistemler
+**Durum: kodlandı, headless test geçti (62 kontrol), onay bekliyor.**
+- **Hikaye:** Okul adı **Yeşilpınar Fen Lisesi (kurgusal)**. İstek ve sıra: `docs/GUN1.md`. Sahneler sırayla yapılır; her sahneden sonra `main`e push edilir ve onay beklenir.
+- **GameState** (`scripts/game_state.gd`, autoload): sahne numarası, gün, bayraklar; `set_flag/get_flag/has_flag/clear_flag`; JSON kayıt (`user://gun1_save.json`) yap/yükle/sil.
+- **Tetik alanı** (`scripts/trigger_area.gd`): `StoryTrigger`, oyuncu girince bir kez sinyal verir.
+- **Etkileşim** (`scripts/story_interaction.gd`): `StoryInteraction`, alan içindeyken etkileşim düğmesi; tek basma ve `hold_seconds` basılı tutma desteği.
+- **Arayüz** (`scripts/story_ui.gd`): test menüsü (Sahne 0 açık, 1-8 "yakında" kilitli; sistem testleri); sahne başlığı, altyazı, telefon, etkileşim düğmesi ve ilerleme çubuğu. Serbest oyun HUD'u hikaye modunda gizlenir.
+- **Altyazı** (`scripts/subtitle_manager.gd`): sıralı ve süreli satırlar.
+- **Telefon** (`scripts/phone_ui.gd`): mesajlar (gönderilemiyor durumu), ağ/pil, foto galerisi.
+- **Ses** (`scripts/sound_manager.gd`, autoload): 2D + 3D konumlu ses, döngü, katalog; 17 ses `tools/gen_gun1_audio.py` ile üretildi, **CC0 1.0** (`assets/audio/gun1/CREDITS.md`). `try_jumpscare` bayrakla en fazla 1 kez.
+- **60 sn ipucu** (`scripts/idle_hint.gd`): hareketsizlikte ses ipucu; görev oku yok.
+- **Sahne 0** (`scripts/story_director.gd`): Pansiyon giriş koridoru, Akşam + karlı + lambalar açık; test paspası tetiği, ayaklık etkileşimi (3D üç vuruş).
+- **Doğrulama:** `.godot/test_gun1_s0.gd`: 62 kontrol, 0 hata (GameState kayıt, ses 2D/3D/döngü/tek korkutma, test menüsü, sahneden başlatma, yürüyerek tetik, etkileşim düğmesi, altyazı kuyruğu, telefon + galeri, kayıt/yükle/sil, 60 sn ipucu, serbest oyuna dönüş). Aşama C gerileme testi: 0 hata. Headless açılış temiz.
+- **Doğrulanamayanlar:** seslerin kulakla dinlenmesi; telefon/altyazı/menünün telefonda görsel yerleşimi ve dokunma; 30 FPS; APK.
+- **Kabul:** Sahne 0 sistemleri çalışır; test menüsünden başlatılır; 1-8 sıradaki adımlarda açılır.
+
 ### Aşama 4 — Açlık, susuzluk, envanter, kayıt
 - **Yapılacak:** açlık ve susuzluk değerleri, eşya toplama (odun, yiyecek, su), envanter arayüzü, soba yakıtı envanterden; kayıt sistemi: `user://ladik_save.json`, geçici dosyaya yaz → yeniden adlandır, `version` alanı, arka plana geçince kaydet, açılışta yükle.
 - **Telefonda test:** eşya topla → envanterde gör → uygulamayı arka plana at → geri dön → tekrar aç → oyun kaldığı yerden devam ediyor.
@@ -137,3 +153,4 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2027-01-02 | Aşama A (pansiyon hataları): Pansiyon alanına binen OSM binası #17 kent üretiminden çıkarıldı (çıkış, giriş ve ek blok artık tıkalı değil); görünürlük içeride bütün katları ve bölgeleri görünür/çarpışmalı tutacak şekilde değiştirildi (merdivende ve üst katta alt/komşu kat kaybolmuyor). Gerçek CharacterBody3D (r0.35, h1.7) ile 77 kapı/geçiş testi, merdiven çıkış/inme, bodrum kilitli kapı, korkuluk/boşluk engelleri ve doğuş odasından dışarı uçtan uca çıkış testi: 80 OK, 0 hata. |
 | 2027-01-02 | Aşama B (pansiyon etkileşim, PBR, gerçek detay): 56 kapı ve 109 pencere `AnimatableBody3D` kanat + `PansiyonInteractable` ile menteşeden dönüyor; kapılar kapalı başlar, ekranın sağ altındaki "Kapıyı Aç/Kapat" veya "Pencereyi Aç/Kapat" düğmesiyle açılır/kapanır (çift kapılarda iki kanat birlikte). Görsel ve çarpışma aynı kanatta hareket eder; açık kanatlar geçişi engellemez. Dış cephe tuğla, iç sıva, karo/fayans/ahşap/mermer/damalı/kar yüzeylerine `tools/gen_pansiyon_pbr.py` ile üretilen CC0 512x512 albedo + normal + roughness dokuları eklendi; arazi ve kent çatıları kar PBR kullanır. Gerçek geometri: 109 iç pervaz + denizlik, 8 saçak, süpürgelikler (210 parça; ek blok banyo/tuvalet dahil). Yatak/dolap/kabin düzeni korundu (168/224/28). Headless test: 165 etkileşimin tamamında kapalıyken ışın kendi kanadına çarpıyor, açıkken çarpışma merkezi >0.2 m hareket edip ışın geçiyor; 56 kapının tamamı açıkken gerçek `CharacterBody3D` ile oda kapıları, çift kapılar, giriş, ek blok, merdivenler ve doğuştan dışarı uçtan uca yürüme; UI düğmesi kapı/pencere metinleri; PBR doku boyutu ≤512 ve normal/roughness bağlantısı; 0 hata. |
 | 2027-01-02 | Aşama C: alan Akpınar Fen Lisesi (40.93720, 35.90010; Ladik merkezine 2,67 km) olarak değiştirildi; OSM 47 bina/13 yol, Copernicus DEM 1200x1200 m; 46 bina (1 çakışan çıkarıldı) kalın duvar/eğimli çatı/baca/saçak/derin pencere-kapı ile bina başına ayrı mesh ve kapalı iç; 216 ağaç, 54 m giriş yolu + kaldırım, 8 lavabo, 8 direk, 20 çit; Sabah/Akşam, mavi ay ışığı, açık gölge, 154+8 lamba için 6 Omni + 2 Spot havuzu (en fazla 2 gölge); headless 68 kontrol + Aşama B 0 hata. Aralık verisi (Pansiyon mesh'leri bölge bölge, oda oda değil) ve görsel/FPS doğrulanamadı. |
+| 2027-01-02 | Gün 1 başladı (Yeşilpınar Fen Lisesi, kurgusal): istek `docs/GUN1.md`; Sahne 0 sistemleri (GameState, StoryTrigger, StoryInteraction, SubtitleManager, PhoneUI, SoundManager CC0 + 17 üretilmiş ses, IdleHint 60 sn, StoryUI test menüsü) eklendi; test 62/0, Aşama C 0 hata; görsel/dokunma/ses dinleme/FPS doğrulanamadı. |

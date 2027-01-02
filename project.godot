@@ -19,6 +19,11 @@ boot_splash/show_image=false
 config/icon="res://icon.svg"
 run/max_fps=30
 
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
+SoundManager="*res://scripts/sound_manager.gd"
+
 [display]
 
 window/size/viewport_width=1280
