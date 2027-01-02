@@ -104,26 +104,19 @@ func update_visibility(world_pos: Vector3) -> void:
 
 
 func _update_visibility(world_pos: Vector3) -> void:
-	var local := to_local(world_pos)
 	var inside := is_inside(world_pos)
-	var main_level := clampi(int(round(local.y / C.FLOOR_HEIGHT)), 0, C.STOREY_COUNT - 1)
+	# İçerideyken bütün katlar ve bölgeler görünür kalır: merdiven ve üst katta
+	# alt kat/komşu kat kaybolmaz. Çarpışmalar da bütün katlarda açık kalır.
 	for level in _floor_nodes.size():
-		var base := level * C.FLOOR_HEIGHT
-		var vis := false
-		if inside:
-			if level == main_level or absf(local.y - base) <= 2.0:
-				vis = true
 		var fnode: Node3D = _floor_nodes[level]
-		if fnode.visible != vis:
-			fnode.visible = vis
-		var col_on := inside and (level == main_level or absf(local.y - base) <= C.FLOOR_HEIGHT + 1.4)
-		_set_collision_enabled(_floor_bodies[level], col_on)
-		if vis:
-			var pz := _zone_key(local.z)
+		if fnode.visible != inside:
+			fnode.visible = inside
+		_set_collision_enabled(_floor_bodies[level], inside)
+		if inside:
 			for zk in ZONES:
 				var zn: Node3D = _floor_zones[level][zk]
-				var dist := Vector2(local.x - 0.6, local.z - _zone_center_z(zk)).length()
-				zn.visible = (zk == pz) or dist <= C.ZONE_HIDE_DIST
+				if not zn.visible:
+					zn.visible = true
 
 
 func _set_collision_enabled(body: StaticBody3D, enabled: bool) -> void:

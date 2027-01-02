@@ -5,6 +5,7 @@ extends Node3D
 ## araziye serer. Veri: data/ladik_area.json (OSM + Copernicus DEM).
 
 const DATA_PATH := "res://data/ladik_area.json"
+const PansiyonConfig := preload("res://scripts/pansiyon_config.gd")
 
 const WALL_COLORS := [
 	Color(0.86, 0.82, 0.74),
@@ -46,6 +47,9 @@ func _build_buildings() -> void:
 			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
 		if pts.size() < 3:
 			continue
+		# Pansiyonun (ek blok ve dış basamaklar dahil) üstüne binen OSM binasını ekleme.
+		if _overlaps_pansiyon(pts):
+			continue
 		var h := float(b["height"])
 		if h <= 0.0:
 			h = GameConfig.BUILDING_DEFAULT_HEIGHT
@@ -79,6 +83,42 @@ func _build_buildings() -> void:
 		roof_mi.material_override = roof_mat
 		roof_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(roof_mi)
+
+
+func _overlaps_pansiyon(pts: PackedVector2Array) -> bool:
+	# Yerel dikdörtgenler: ana bina, güney ek blok, dış basamaklar (+0.3 m pay).
+	var local_rects := [
+		[PansiyonConfig.X_WEST - 0.3, PansiyonConfig.X_EAST + 0.3, PansiyonConfig.Z_SOUTH - 0.3, PansiyonConfig.Z_NORTH + 0.3],
+		[PansiyonConfig.ANNEX_X0 - 0.3, PansiyonConfig.ANNEX_X1 + 0.3, PansiyonConfig.ANNEX_Z0 - 0.3, PansiyonConfig.Z_SOUTH + 0.3],
+		[-PansiyonConfig.EXT_STEP_W * 0.5 - 0.3, PansiyonConfig.EXT_STEP_W * 0.5 + 0.3,
+			PansiyonConfig.ANNEX_Z0 - PansiyonConfig.EXT_STEPS * PansiyonConfig.EXT_STEP_RUN - 0.3,
+			PansiyonConfig.ANNEX_Z0 + 0.3],
+	]
+	for r in local_rects:
+		var a := PansiyonConfig.to_world(Vector3(r[0], 0.0, r[2]))
+		var b := PansiyonConfig.to_world(Vector3(r[1], 0.0, r[2]))
+		var c := PansiyonConfig.to_world(Vector3(r[1], 0.0, r[3]))
+		var d := PansiyonConfig.to_world(Vector3(r[0], 0.0, r[3]))
+		var rect := PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), Vector2(d.x, d.z)])
+		if _polys_overlap(pts, rect):
+			return true
+	return false
+
+
+func _polys_overlap(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	for p in a:
+		if Geometry2D.is_point_in_polygon(p, b):
+			return true
+	for p in b:
+		if Geometry2D.is_point_in_polygon(p, a):
+			return true
+	for i in range(a.size()):
+		var a0 := a[i]
+		var a1 := a[(i + 1) % a.size()]
+		for j in range(b.size()):
+			if Geometry2D.segment_intersects_segment(a0, a1, b[j], b[(j + 1) % b.size()]) != null:
+				return true
+	return false
 
 
 func _add_building(st_wall: SurfaceTool, st_roof: SurfaceTool, body: StaticBody3D,
