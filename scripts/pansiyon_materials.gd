@@ -21,6 +21,10 @@ static func build() -> Dictionary:
 	d["concrete"] = _plain(Color(0.55, 0.55, 0.54))
 	d["roof"] = _plain(Color(0.32, 0.34, 0.38))
 
+	# Dış cephe tuğlası ve kar (albedo + normal + roughness).
+	d["brick"] = _textured("brick", Color.WHITE, 1.4, 0.88)
+	d["snow"] = _textured("snow", Color.WHITE, 3.0, 0.86)
+
 	# Karolar (kırmızı, gri, bej, beyaz duvar fayansı).
 	d["tile_red"] = _textured("tile_red", Color.WHITE, 1.6, 0.62)
 	d["tile_beige"] = _textured("tile_beige", Color.WHITE, 1.6, 0.42)
@@ -66,6 +70,15 @@ static func build() -> Dictionary:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	d["glass"] = glass
 
+	# Pencere kanadı: tek geçişte çerçeve (opak) + cam (yarı saydam).
+	var sash := StandardMaterial3D.new()
+	sash.vertex_color_use_as_albedo = true
+	sash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sash.roughness = 0.25
+	sash.metallic = 0.0
+	sash.cull_mode = BaseMaterial3D.CULL_DISABLED
+	d["sash"] = sash
+
 	# Ayna / parlak yüzey.
 	var mirror := StandardMaterial3D.new()
 	mirror.albedo_color = Color(0.68, 0.76, 0.82)
@@ -88,14 +101,31 @@ static func _textured(name: String, tint: Color, uv_m: float, rough: float,
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
 	m.albedo_texture = _texture(name)
-	m.roughness = rough
 	m.metallic = metallic
 	m.vertex_color_use_as_albedo = vertex_color
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# UV'ler metre; doku uv_m metrede bir tekrar eder.
 	m.uv1_scale = Vector3(1.0 / uv_m, 1.0 / uv_m, 1.0)
+	var ntex := _texture_optional(name + "_n")
+	if ntex != null:
+		m.normal_enabled = true
+		m.normal_texture = ntex
+		m.normal_scale = 1.0
+	var rtex := _texture_optional(name + "_r")
+	if rtex != null:
+		m.roughness_texture = rtex
+		m.roughness = 1.0
+	else:
+		m.roughness = rough
 	return m
+
+
+static func _texture_optional(name: String) -> Texture2D:
+	var path := TEX_DIR + name + ".png"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 static func _plain(c: Color) -> StandardMaterial3D:

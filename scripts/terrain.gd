@@ -58,19 +58,22 @@ func _build_mesh() -> void:
 			var p01 := _grid_point(ix, iz + 1)
 			var p11 := _grid_point(ix + 1, iz + 1)
 			# Yukarı bakan normal için sıra: p00, p01, p10 (+Y).
-			st.add_vertex(p00)
-			st.add_vertex(p01)
-			st.add_vertex(p10)
-			st.add_vertex(p10)
-			st.add_vertex(p01)
-			st.add_vertex(p11)
+			for pp in [p00, p01, p10, p10, p01, p11]:
+				st.set_uv(Vector2(pp.x, pp.z))
+				st.add_vertex(pp)
 	st.generate_normals()
 	var mesh := st.commit()
 
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.86, 0.9, 0.95)
-	mat.roughness = 0.95
+	mat.albedo_color = Color.WHITE
+	mat.albedo_texture = load("res://assets/textures/pansiyon/snow.png") as Texture2D
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/pansiyon/snow_n.png") as Texture2D
+	mat.roughness_texture = load("res://assets/textures/pansiyon/snow_r.png") as Texture2D
+	mat.roughness = 1.0
 	mat.metallic = 0.0
+	mat.uv1_scale = Vector3(0.12, 0.12, 1.0)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrainMesh"
 	mi.mesh = mesh

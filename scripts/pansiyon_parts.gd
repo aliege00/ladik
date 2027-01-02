@@ -171,8 +171,7 @@ static func _piece_x(geo: PansiyonGeometry, key: String, band_key: String, band_
 static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u1: float,
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var xm := (wx0 + wx1) * 0.5
-	geo.add_box("glass", xm - 0.015, xm + 0.015, v0 + 0.05, v1 - 0.05, u0 + 0.05, u1 - 0.05)
-	geo.add_collider(xm - 0.015, xm + 0.015, v0 + 0.05, v1 - 0.05, u0 + 0.05, u1 - 0.05)
+	# Cam ve hareketli kanat ayrı etkileşimli düğümde üretilir; burada kasa/denizlik var.
 	var f := 0.07
 	var a := xm - 0.045
 	var b := xm + 0.045
@@ -197,8 +196,7 @@ static func window_z(geo: PansiyonGeometry, wx0: float, wx1: float, u0: float, u
 static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u1: float,
 		v0: float, v1: float, key_frame: String = "flat") -> void:
 	var zm := (wz0 + wz1) * 0.5
-	geo.add_box("glass", u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, zm - 0.015, zm + 0.015)
-	geo.add_collider(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, zm - 0.015, zm + 0.015)
+	# Cam ve hareketli kanat ayrı etkileşimli düğümde üretilir; burada kasa/denizlik var.
 	var f := 0.07
 	var a := zm - 0.045
 	var b := zm + 0.045
@@ -215,6 +213,33 @@ static func window_x(geo: PansiyonGeometry, wz0: float, wz1: float, u0: float, u
 	geo.add_box(key_frame, u1, u1 + 0.09, v0, v1 + 0.09, ca, cb, C_FRAME_WHITE)
 	geo.add_box(key_frame, u0 - 0.09, u1 + 0.09, v1, v1 + 0.09, ca, cb, C_FRAME_WHITE)
 	geo.add_box(key_frame, u0 - 0.10, u1 + 0.10, v0 - 0.05, v0 + 0.02, zm - 0.22, zm + 0.22, C_FRAME_WHITE)
+
+
+## Z yönündeki pencerenin iç pervazı + iç denizliği (gerçek geometri).
+static func window_trim_z(geo: PansiyonGeometry, face_x: float, inward: float, u0: float, u1: float,
+		v0: float, v1: float, key_frame: String = "flat") -> void:
+	var xa := minf(face_x, face_x + inward * 0.030)
+	var xb := maxf(face_x, face_x + inward * 0.030)
+	var f := 0.085
+	geo.add_box(key_frame, xa, xb, v0, v1, u0 - f, u0, C_FRAME_WHITE)
+	geo.add_box(key_frame, xa, xb, v0, v1, u1, u1 + f, C_FRAME_WHITE)
+	geo.add_box(key_frame, xa, xb, v1, v1 + f, u0 - f, u1 + f, C_FRAME_WHITE)
+	# İç denizlik tahtası (odaya 10 cm taşar).
+	geo.add_box(key_frame, minf(face_x, face_x + inward * 0.10), maxf(face_x, face_x + inward * 0.10),
+		v0 - 0.035, v0 + 0.015, u0 - 0.09, u1 + 0.09, C_FRAME_WHITE)
+
+
+## X yönündeki pencerenin iç pervazı + iç denizliği (gerçek geometri).
+static func window_trim_x(geo: PansiyonGeometry, face_z: float, inward: float, u0: float, u1: float,
+		v0: float, v1: float, key_frame: String = "flat") -> void:
+	var za := minf(face_z, face_z + inward * 0.030)
+	var zb := maxf(face_z, face_z + inward * 0.030)
+	var f := 0.085
+	geo.add_box(key_frame, u0 - f, u0, v0, v1, za, zb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u1, u1 + f, v0, v1, za, zb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0 - f, u1 + f, v1, v1 + f, za, zb, C_FRAME_WHITE)
+	geo.add_box(key_frame, u0 - 0.09, u1 + 0.09, v0 - 0.035, v0 + 0.015,
+		minf(face_z, face_z + inward * 0.10), maxf(face_z, face_z + inward * 0.10), C_FRAME_WHITE)
 
 
 ## Z yönündeki duvarda kapı kasası (boşluk zaten duvarda açık).

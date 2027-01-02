@@ -6,6 +6,7 @@ extends Node3D
 
 const C = preload("res://scripts/pansiyon_config.gd")
 const Parts = preload("res://scripts/pansiyon_parts.gd")
+const Interact = preload("res://scripts/pansiyon_interactable.gd")
 
 const ZONES := ["south", "mid", "north"]
 const C_SKIRT := Color(0.33, 0.21, 0.12)
@@ -26,6 +27,11 @@ var _floor_bodies: Array = []
 var _slab_cols: Array = []
 var _furn := {}
 var _base_y := 0.0
+var _interactables: Array = []
+var _window_specs: Array = []
+var _shell_door_specs: Array = []
+var _door_meshes := {}
+var _sash_meshes := {}
 
 
 func _ready() -> void:
@@ -41,10 +47,13 @@ func _ready() -> void:
 		"dining_windows": 0, "corridor_lamps": 0, "stoves": 1,
 		"corridor_cabinets": 0, "clocks": 0, "fire_extinguishers": 0, "trash_bins": 0,
 		"trays": 0, "pitchers": 0, "serving_counters": 0, "room_numbers": 0, "baseboards": 0,
+		"doors_interactive": 0, "windows_interactive": 0, "eaves": 0, "window_trims": 0,
 	}
 	_build_shell()
 	for level in C.STOREY_COUNT:
 		_build_floor(level)
+	_build_interactive_windows()
+	_build_shell_doors()
 	_commit_furniture()
 	_update_visibility(Vector3(C.WORLD_POSITION.x, 50.0, C.WORLD_POSITION.z))
 
@@ -79,6 +88,24 @@ func stove_world_position() -> Vector3:
 
 func local_point(world_pos: Vector3) -> Vector3:
 	return to_local(world_pos)
+
+
+## Oyuncuya en yakın kapı/pencere etkileşimi (yoksa null).
+func nearest_interactable(world_pos: Vector3, max_dist: float = 2.6):
+	var best = null
+	var best_d := max_dist
+	for it in _interactables:
+		if not is_instance_valid(it):
+			continue
+		var d: float = world_pos.distance_to(it.world_center())
+		if d < best_d:
+			best_d = d
+			best = it
+	return best
+
+
+func interactable_count() -> int:
+	return _interactables.size()
 
 
 # ---------------------------------------------------------------- görünürlük
@@ -338,6 +365,226 @@ func _is_window_op(op: Array, level: int) -> bool:
 	return float(op[2]) > level * C.FLOOR_HEIGHT + 0.06
 
 
+func _register_window(level: int, along_z: bool, plane: float, u0: float, u1: float,
+		v0: float, v1: float, open_dir: float, zone_z: float) -> void:
+	var inset := 0.04
+	var sash_w := (u1 - u0) - 0.10
+	var y0 := v0 + 0.05
+	var y1 := v1 - 0.05
+	var pivot: Vector3
+	var center: Vector3
+	var open_deg: float
+	if along_z:
+		pivot = Vector3(plane, 0.0, u0 + inset)
+		center = Vector3(plane, (v0 + v1) * 0.5, (u0 + u1) * 0.5)
+		open_deg = 75.0 * open_dir
+	else:
+		pivot = Vector3(u0 + inset, 0.0, plane)
+		center = Vector3((u0 + u1) * 0.5, (v0 + v1) * 0.5, plane)
+		open_deg = -75.0 * open_dir
+	_window_specs.append({
+		"level": level, "along_z": along_z, "pivot": pivot, "center": center,
+		"width": sash_w, "y0": y0, "y1": y1, "open_deg": open_deg, "zone_z": zone_z,
+	})
+
+
+func _add_eaves(geo: PansiyonGeometry, top: float) -> void:
+	var over := 0.38
+	var y0 := top - 0.20
+	var y1 := top - 0.04
+	var col := Color(0.84, 0.83, 0.78)
+	var boxes := [
+		[C.X_WEST - over, C.X_WEST + 0.02, C.Z_SOUTH - over, C.Z_NORTH + over],
+		[C.X_EAST - 0.02, C.X_EAST + over, C.Z_SOUTH - over, C.Z_NORTH + over],
+		[C.X_WEST - over, C.ANNEX_X0, C.Z_SOUTH - over, C.Z_SOUTH + 0.02],
+		[C.ANNEX_X1, C.X_EAST + over, C.Z_SOUTH - over, C.Z_SOUTH + 0.02],
+		[C.X_WEST - over, C.X_EAST + over, C.Z_NORTH - 0.02, C.Z_NORTH + over],
+		[C.ANNEX_X0 - over, C.ANNEX_X0 + 0.02, C.ANNEX_Z0 - over, C.Z_SOUTH],
+		[C.ANNEX_X1 - 0.02, C.ANNEX_X1 + over, C.ANNEX_Z0 - over, C.Z_SOUTH],
+		[C.ANNEX_X0 - over, C.ANNEX_X1 + over, C.ANNEX_Z0 - over, C.ANNEX_Z0 + 0.02],
+	]
+	for b in boxes:
+		geo.add_box("flat", b[0], b[1], y0, y1, b[2], b[3], col)
+		stats["eaves"] += 1
+
+
+# ---------------------------------------------------------------- etkileşimli kapı/pencere
+
+func _door_leaf_mesh(along_x: bool, width: float, height: float, color: Color, sign_u: float) -> ArrayMesh:
+	var key := "%s_%.3f_%.3f_%s_%.0f" % [str(along_x), width, height, str(color), sign_u]
+	if _door_meshes.has(key):
+		return _door_meshes[key]
+	var g := PansiyonGeometry.new()
+	if along_x:
+		var xa := minf(0.0, sign_u * width)
+		var xb := maxf(0.0, sign_u * width)
+		g.add_box("wood", xa, xb, 0.02, height, -0.025, 0.025, color)
+		var hx := sign_u * (width - 0.09)
+		for s in [-1.0, 1.0]:
+			g.add_box("wood", hx - 0.035, hx + 0.035, 0.92, 1.14,
+				minf(s * 0.025, s * 0.060), maxf(s * 0.025, s * 0.060), Parts.C_STEEL)
+			g.add_box("wood", minf(hx - 0.085, hx + 0.035), maxf(hx - 0.085, hx + 0.035), 1.01, 1.05,
+				minf(s * 0.025, s * 0.075), maxf(s * 0.025, s * 0.075), Parts.C_STEEL)
+	else:
+		var za := minf(0.0, sign_u * width)
+		var zb := maxf(0.0, sign_u * width)
+		g.add_box("wood", -0.025, 0.025, 0.02, height, za, zb, color)
+		var hz := sign_u * (width - 0.09)
+		for s in [-1.0, 1.0]:
+			g.add_box("wood", minf(s * 0.025, s * 0.060), maxf(s * 0.025, s * 0.060), 0.92, 1.14,
+				hz - 0.035, hz + 0.035, Parts.C_STEEL)
+			g.add_box("wood", minf(s * 0.025, s * 0.075), maxf(s * 0.025, s * 0.075), 1.01, 1.05,
+				minf(hz - 0.085, hz + 0.035), maxf(hz - 0.085, hz + 0.035), Parts.C_STEEL)
+	var mesh: ArrayMesh = g._tool("wood").commit()
+	_door_meshes[key] = mesh
+	return mesh
+
+
+func _sash_mesh(along_z: bool, width: float, y0: float, y1: float) -> ArrayMesh:
+	var key := "%s_%.3f_%.3f_%.3f" % [str(along_z), width, y0, y1]
+	if _sash_meshes.has(key):
+		return _sash_meshes[key]
+	var g := PansiyonGeometry.new()
+	var white := Color(0.92, 0.92, 0.90, 1.0)
+	var glass := Color(0.72, 0.84, 0.96, 0.30)
+	var f := 0.06
+	var t := 0.028
+	var mid := width * 0.5
+	var rail := y0 + (y1 - y0) * 0.64
+	if along_z:
+		g.add_box("sash", -t, t, y0, y0 + f, 0.0, width, white)
+		g.add_box("sash", -t, t, y1 - f, y1, 0.0, width, white)
+		g.add_box("sash", -t, t, y0, y1, 0.0, f, white)
+		g.add_box("sash", -t, t, y0, y1, width - f, width, white)
+		g.add_box("sash", -0.020, 0.020, y0 + f, y1 - f, mid - 0.025, mid + 0.025, white)
+		g.add_box("sash", -0.020, 0.020, rail - 0.018, rail + 0.018, f, width - f, white)
+		g.add_box("sash", -0.008, 0.008, y0 + f, y1 - f, f, width - f, glass)
+	else:
+		g.add_box("sash", 0.0, width, y0, y0 + f, -t, t, white)
+		g.add_box("sash", 0.0, width, y1 - f, y1, -t, t, white)
+		g.add_box("sash", 0.0, f, y0, y1, -t, t, white)
+		g.add_box("sash", width - f, width, y0, y1, -t, t, white)
+		g.add_box("sash", mid - 0.025, mid + 0.025, y0 + f, y1 - f, -0.020, 0.020, white)
+		g.add_box("sash", f, width - f, rail - 0.018, rail + 0.018, -0.020, 0.020, white)
+		g.add_box("sash", f, width - f, y0 + f, y1 - f, -0.008, 0.008, glass)
+	var mesh: ArrayMesh = g._tool("sash").commit()
+	_sash_meshes[key] = mesh
+	return mesh
+
+
+func _attach_door_leaf(it, pivot_pos: Vector3, along_x: bool, width: float,
+		height: float, color: Color, sign_u: float, open_angle: float, leaf_name: String) -> void:
+	var pivot := AnimatableBody3D.new()
+	pivot.name = leaf_name
+	pivot.position = pivot_pos
+	var mi := MeshInstance3D.new()
+	mi.mesh = _door_leaf_mesh(along_x, width, height, color, sign_u)
+	mi.material_override = mats["wood"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	if along_x:
+		shape.size = Vector3(width, height - 0.02, 0.07)
+		cs.position = Vector3(sign_u * width * 0.5, (height + 0.02) * 0.5, 0.0)
+	else:
+		shape.size = Vector3(0.07, height - 0.02, width)
+		cs.position = Vector3(0.0, (height + 0.02) * 0.5, sign_u * width * 0.5)
+	cs.shape = shape
+	pivot.add_child(cs)
+	it.add_leaf(pivot, open_angle)
+
+
+func _add_door_z(level: int, yb: float, zone: Node3D, wall_x0: float, wall_x1: float,
+		u0: float, u1: float, open_dir_sign: float, color: Color, height: float, double: bool, title: String) -> void:
+	var xm := (wall_x0 + wall_x1) * 0.5
+	var it := Interact.new()
+	it.name = "Door_%d_%s" % [level, title.replace(" ", "_")]
+	it.kind = "door"
+	it.title = title
+	it.center_local = Vector3(xm, yb + height * 0.5, (u0 + u1) * 0.5)
+	it.ray_axis = "x"
+	it.ray_half = 0.7
+	zone.add_child(it)
+	if double:
+		var half := (u1 - u0) * 0.5 - 0.006
+		_attach_door_leaf(it, Vector3(xm, yb, u0), false, half, height, color, 1.0,
+			deg_to_rad(90.0 * open_dir_sign), "LeafL")
+		_attach_door_leaf(it, Vector3(xm, yb, u1), false, half, height, color, -1.0,
+			deg_to_rad(-90.0 * open_dir_sign), "LeafR")
+	else:
+		_attach_door_leaf(it, Vector3(xm, yb, u0), false, u1 - u0, height, color, 1.0,
+			deg_to_rad(90.0 * open_dir_sign), "Leaf")
+	_interactables.append(it)
+	stats["doors_interactive"] += 1
+
+
+func _add_door_x(level: int, yb: float, zone: Node3D, z0: float, z1: float,
+		u0: float, u1: float, open_dir_z: float, color: Color, height: float, double: bool, title: String) -> void:
+	var zm := (z0 + z1) * 0.5
+	var it := Interact.new()
+	it.name = "Door_%d_%s" % [level, title.replace(" ", "_")]
+	it.kind = "door"
+	it.title = title
+	it.center_local = Vector3((u0 + u1) * 0.5, yb + height * 0.5, zm)
+	it.ray_axis = "z"
+	it.ray_half = 0.7
+	zone.add_child(it)
+	if double:
+		var half := (u1 - u0) * 0.5 - 0.006
+		_attach_door_leaf(it, Vector3(u0, yb, zm), true, half, height, color, 1.0,
+			deg_to_rad(-90.0 * open_dir_z), "LeafL")
+		_attach_door_leaf(it, Vector3(u1, yb, zm), true, half, height, color, -1.0,
+			deg_to_rad(90.0 * open_dir_z), "LeafR")
+	else:
+		_attach_door_leaf(it, Vector3(u0, yb, zm), true, u1 - u0, height, color, 1.0,
+			deg_to_rad(-90.0 * open_dir_z), "Leaf")
+	_interactables.append(it)
+	stats["doors_interactive"] += 1
+
+
+func _build_interactive_windows() -> void:
+	for sp in _window_specs:
+		var level: int = sp["level"]
+		var zone: Node3D = _floor_zones[level][_zone_key(float(sp["zone_z"]))]
+		var it := Interact.new()
+		it.kind = "window"
+		it.title = "Pencere"
+		it.center_local = sp["center"]
+		it.ray_axis = "x" if bool(sp["along_z"]) else "z"
+		it.ray_half = 0.45
+		zone.add_child(it)
+		var pivot := AnimatableBody3D.new()
+		pivot.name = "Sash"
+		pivot.position = sp["pivot"]
+		var mi := MeshInstance3D.new()
+		mi.mesh = _sash_mesh(bool(sp["along_z"]), float(sp["width"]), float(sp["y0"]), float(sp["y1"]))
+		mi.material_override = mats["sash"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		var wh: float = float(sp["y1"]) - float(sp["y0"])
+		var ww: float = float(sp["width"])
+		if bool(sp["along_z"]):
+			shape.size = Vector3(0.07, wh, ww)
+			cs.position = Vector3(0.0, (float(sp["y0"]) + float(sp["y1"])) * 0.5, ww * 0.5)
+		else:
+			shape.size = Vector3(ww, wh, 0.07)
+			cs.position = Vector3(ww * 0.5, (float(sp["y0"]) + float(sp["y1"])) * 0.5, 0.0)
+		cs.shape = shape
+		pivot.add_child(cs)
+		it.add_leaf(pivot, deg_to_rad(float(sp["open_deg"])))
+		_interactables.append(it)
+		stats["windows_interactive"] += 1
+
+
+func _build_shell_doors() -> void:
+	for sp in _shell_door_specs:
+		_add_door_x(sp["level"], sp["yb"], _floor_zones[sp["level"]][_zone_key(float(sp["zone_z"]))],
+			sp["z0"], sp["z1"], sp["u0"], sp["u1"], sp["dir_z"], sp["color"], sp["height"], true, sp["title"])
+
+
 # ---------------------------------------------------------------- dış kabuk
 
 func _build_shell() -> void:
@@ -365,61 +612,74 @@ func _build_shell() -> void:
 		annex_s_ops.append_array(_annex_south_openings(level))
 
 	# Ana bina dış duvarları: dış kabuk (çarpışmasız) + iç kaplama (çarpışmalı).
-	Parts.wall_z(geo, "ext", C.EXT_W_OUT0, C.EXT_W_OUT1, C.Z_SOUTH, C.Z_NORTH, y0, top, west_ops, "", 0.0, 0.0, false)
+	Parts.wall_z(geo, "brick", C.EXT_W_OUT0, C.EXT_W_OUT1, C.Z_SOUTH, C.Z_NORTH, y0, top, west_ops, "", 0.0, 0.0, false)
 	Parts.wall_z(geo, "white", C.EXT_W_IN0, C.EXT_W_IN1, C.Z_SOUTH, C.Z_NORTH, y0, top, west_ops)
-	Parts.wall_z(geo, "ext", C.EXT_E_OUT0, C.EXT_E_OUT1, C.Z_SOUTH, C.Z_NORTH, y0, top, east_ops, "", 0.0, 0.0, false)
+	Parts.wall_z(geo, "brick", C.EXT_E_OUT0, C.EXT_E_OUT1, C.Z_SOUTH, C.Z_NORTH, y0, top, east_ops, "", 0.0, 0.0, false)
 	Parts.wall_z(geo, "white", C.EXT_E_IN0, C.EXT_E_IN1, C.Z_SOUTH, C.Z_NORTH, y0, top, east_ops)
-	Parts.wall_x(geo, "ext", C.EXT_N_OUT0, C.EXT_N_OUT1, C.X_WEST, C.X_EAST, y0, top, north_ops, "", 0.0, 0.0, false)
+	Parts.wall_x(geo, "brick", C.EXT_N_OUT0, C.EXT_N_OUT1, C.X_WEST, C.X_EAST, y0, top, north_ops, "", 0.0, 0.0, false)
 	Parts.wall_x(geo, "white", C.EXT_N_IN0, C.EXT_N_IN1, C.X_WEST, C.X_EAST, y0, top, north_ops)
-	Parts.wall_x(geo, "ext", C.EXT_S_OUT0, C.EXT_S_OUT1, C.X_WEST, C.X_EAST, y0, top, south_ops, "", 0.0, 0.0, false)
+	Parts.wall_x(geo, "brick", C.EXT_S_OUT0, C.EXT_S_OUT1, C.X_WEST, C.X_EAST, y0, top, south_ops, "", 0.0, 0.0, false)
 	Parts.wall_x(geo, "white", C.EXT_S_IN0, C.EXT_S_IN1, C.X_WEST, C.X_EAST, y0, top, south_ops)
 
 	# Güney ek blok dış duvarları.
-	Parts.wall_z(geo, "ext", C.ANNEX_W_OUT0, C.ANNEX_W_OUT1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_w_ops, "", 0.0, 0.0, false)
+	Parts.wall_z(geo, "brick", C.ANNEX_W_OUT0, C.ANNEX_W_OUT1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_w_ops, "", 0.0, 0.0, false)
 	Parts.wall_z(geo, "white", C.ANNEX_W_IN0, C.ANNEX_W_IN1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_w_ops)
-	Parts.wall_z(geo, "ext", C.ANNEX_E_OUT0, C.ANNEX_E_OUT1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_e_ops, "", 0.0, 0.0, false)
+	Parts.wall_z(geo, "brick", C.ANNEX_E_OUT0, C.ANNEX_E_OUT1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_e_ops, "", 0.0, 0.0, false)
 	Parts.wall_z(geo, "white", C.ANNEX_E_IN0, C.ANNEX_E_IN1, C.ANNEX_Z0, C.Z_SOUTH, y0, top, annex_e_ops)
-	Parts.wall_x(geo, "ext", C.ANNEX_S_OUT0, C.ANNEX_S_OUT1, C.ANNEX_X0, C.ANNEX_X1, y0, top, annex_s_ops, "", 0.0, 0.0, false)
+	Parts.wall_x(geo, "brick", C.ANNEX_S_OUT0, C.ANNEX_S_OUT1, C.ANNEX_X0, C.ANNEX_X1, y0, top, annex_s_ops, "", 0.0, 0.0, false)
 	Parts.wall_x(geo, "white", C.ANNEX_S_IN0, C.ANNEX_S_IN1, C.ANNEX_X0, C.ANNEX_X1, y0, top, annex_s_ops)
 
-	# Pencere cam + çerçeve + dış kasa + denizlik.
+	# Pencere kasası + iç pervaz + denizlik; cam/kanat etkileşimli düğümde.
 	for level in C.STOREY_COUNT:
 		for o in _west_openings(level):
 			if _is_window_op(o, level):
 				Parts.window_z(geo, C.EXT_W_OUT0, C.EXT_W_IN1, o[0], o[1], o[2], o[3])
-				stats["windows"] += 1
+				Parts.window_trim_z(geo, C.EXT_W_IN1, 1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, true, (C.EXT_W_OUT0 + C.EXT_W_IN1) * 0.5, o[0], o[1], o[2], o[3], 1.0, (o[0] + o[1]) * 0.5)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _east_openings(level):
 			if _is_window_op(o, level):
 				Parts.window_z(geo, C.EXT_E_IN0, C.EXT_E_OUT1, o[0], o[1], o[2], o[3])
-				stats["windows"] += 1
+				Parts.window_trim_z(geo, C.EXT_E_IN0, -1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, true, (C.EXT_E_IN0 + C.EXT_E_OUT1) * 0.5, o[0], o[1], o[2], o[3], -1.0, (o[0] + o[1]) * 0.5)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _north_openings(level):
 			if _is_window_op(o, level):
 				Parts.window_x(geo, C.EXT_N_IN0, C.EXT_N_OUT1, o[0], o[1], o[2], o[3])
-				stats["windows"] += 1
+				Parts.window_trim_x(geo, C.EXT_N_IN0, -1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, false, (C.EXT_N_IN0 + C.EXT_N_OUT1) * 0.5, o[0], o[1], o[2], o[3], -1.0, C.Z_NORTH)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _south_main_openings(level):
 			if _is_window_op(o, level):
 				Parts.window_x(geo, C.EXT_S_OUT0, C.EXT_S_IN1, o[0], o[1], o[2], o[3])
-				stats["windows"] += 1
+				Parts.window_trim_x(geo, C.EXT_S_IN1, 1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, false, (C.EXT_S_OUT0 + C.EXT_S_IN1) * 0.5, o[0], o[1], o[2], o[3], 1.0, C.Z_SOUTH)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _annex_south_openings(level):
 			if _is_window_op(o, level):
 				Parts.window_x(geo, C.ANNEX_S_OUT0, C.ANNEX_S_IN1, o[0], o[1], o[2], o[3])
-				stats["windows"] += 1
+				Parts.window_trim_x(geo, C.ANNEX_S_IN1, 1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, false, (C.ANNEX_S_OUT0 + C.ANNEX_S_IN1) * 0.5, o[0], o[1], o[2], o[3], 1.0, C.ANNEX_Z0)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _annex_west_openings(level):
-			Parts.window_z(geo, C.ANNEX_W_OUT0, C.ANNEX_W_IN1, o[0], o[1], o[2], o[3])
-			stats["windows"] += 1
+			if _is_window_op(o, level):
+				Parts.window_z(geo, C.ANNEX_W_OUT0, C.ANNEX_W_IN1, o[0], o[1], o[2], o[3])
+				Parts.window_trim_z(geo, C.ANNEX_W_IN1, 1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, true, (C.ANNEX_W_OUT0 + C.ANNEX_W_IN1) * 0.5, o[0], o[1], o[2], o[3], 1.0, (o[0] + o[1]) * 0.5)
+				stats["windows"] += 1; stats["window_trims"] += 1
 		for o in _annex_east_openings(level):
-			Parts.window_z(geo, C.ANNEX_E_IN0, C.ANNEX_E_OUT1, o[0], o[1], o[2], o[3])
-			stats["windows"] += 1
+			if _is_window_op(o, level):
+				Parts.window_z(geo, C.ANNEX_E_IN0, C.ANNEX_E_OUT1, o[0], o[1], o[2], o[3])
+				Parts.window_trim_z(geo, C.ANNEX_E_IN0, -1.0, o[0], o[1], o[2], o[3])
+				_register_window(level, true, (C.ANNEX_E_IN0 + C.ANNEX_E_OUT1) * 0.5, o[0], o[1], o[2], o[3], -1.0, (o[0] + o[1]) * 0.5)
+				stats["windows"] += 1; stats["window_trims"] += 1
 	stats["dining_windows"] = C.DINING_WEST_WINDOW_Z.size() + C.DINING_EAST_WINDOW_Z.size() + C.DINING_NORTH_WINDOW_X.size()
 
-	# Ek blok giriş kapısı kasası + açık kanatlar.
+	# Ek blok giriş kapısı kasası; kanatlar etkileşimli çift kapı olarak sonra eklenir.
 	Parts.door_frame_x(geo, C.ANNEX_Z0, C.ANNEX_Z_IN0, C.ANNEX_ENTRANCE_X0, C.ANNEX_ENTRANCE_X1, C.ENTRANCE_H, Parts.C_FRAME_WHITE)
-	geo.add_box("wood", C.ANNEX_ENTRANCE_X0 - 0.02, C.ANNEX_ENTRANCE_X0 + 0.03, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
-	geo.add_box("wood", C.ANNEX_ENTRANCE_X1 - 0.03, C.ANNEX_ENTRANCE_X1 + 0.02, 0.02, C.ENTRANCE_H - 0.05, C.ANNEX_Z_IN0, C.ANNEX_Z_IN0 + 0.85, Parts.C_BORDO)
-	var ehz := C.ANNEX_Z_IN0 + 0.85 - 0.09
-	for ex in [C.ANNEX_ENTRANCE_X0 - 0.02, C.ANNEX_ENTRANCE_X1 + 0.02]:
-		geo.add_box("flat", ex - 0.07, ex + 0.07, 1.0, 1.05, ehz - 0.045, ehz + 0.045, Parts.C_STEEL)
-		geo.add_box("flat", ex - 0.025, ex + 0.025, 0.92, 1.14, ehz - 0.055, ehz - 0.045, Parts.C_STEEL)
+	_shell_door_specs.append({"level": 0, "yb": 0.0, "zone_z": C.ANNEX_DOOR_Z, "z0": C.ANNEX_Z0, "z1": C.ANNEX_Z_IN0,
+		"u0": C.ANNEX_ENTRANCE_X0, "u1": C.ANNEX_ENTRANCE_X1, "dir_z": 1.0, "color": Parts.C_BORDO,
+		"height": C.ENTRANCE_H, "title": "Giriş"})
 
 	# Ana güney duvarındaki koridor geçişi kasaları (her kat).
 	for level in C.STOREY_COUNT:
@@ -452,6 +712,7 @@ func _build_shell() -> void:
 	geo.add_box("ext", C.ANNEX_X0, C.ANNEX_W_IN1, top, pt, C.ANNEX_Z0, C.Z_SOUTH)
 	geo.add_box("ext", C.ANNEX_E_IN0, C.ANNEX_X1, top, pt, C.ANNEX_Z0, C.Z_SOUTH)
 	geo.add_box("ext", C.ANNEX_X0, C.ANNEX_X1, top, pt, C.ANNEX_Z0, C.ANNEX_Z_IN0)
+	_add_eaves(geo, top)
 
 	# Güvenlik tabanı: hiçbir yerden dünyadan düşülmez.
 	geo.add_box("concrete", C.X_WEST, C.X_EAST, -5.0, -4.6, C.ANNEX_Z0, C.Z_NORTH)
@@ -598,7 +859,7 @@ func _build_ground(yb: float) -> void:
 	for r in rooms:
 		var dz: float = r["door_z"]
 		Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, dz - C.DOOR_W * 0.5, dz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-		Parts.open_leaf_z(gs, C.WEST_ROOM_X1, -1.0, dz - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+		_add_door_z(0, yb, _floor_zones[0][_zone_key(dz)], C.WEST_ROOM_X1, C.CORRIDOR_X0, dz - C.DOOR_W * 0.5, dz + C.DOOR_W * 0.5, -1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, r["name"])
 		gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, dz - 0.62, dz + 0.62, C_PLAQUE)
 		_sign(_floor_zones[0][_zone_key(dz)], r["name"], Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, dz), 90.0)
 	for i in range(1, rooms.size()):
@@ -629,8 +890,7 @@ func _build_ground(yb: float) -> void:
 	Parts.wall_x(gm, "beige", C.DINING_WALL_Z0, C.DINING_Z0, C.X_W_IN, C.X_E_IN, yb, y1,
 		[[C.DINING_DOOR_X0, C.DINING_DOOR_X1, yb, yb + C.DINING_DOOR_H]])
 	Parts.door_frame_x(gm, C.DINING_WALL_Z0, C.DINING_Z0, C.DINING_DOOR_X0, C.DINING_DOOR_X1, C.DINING_DOOR_H, Parts.C_DARK_WOOD, yb)
-	gm.add_box("wood", C.DINING_DOOR_X0 - 0.03, C.DINING_DOOR_X0 + 0.02, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
-	gm.add_box("wood", C.DINING_DOOR_X1 - 0.02, C.DINING_DOOR_X1 + 0.03, yb + 0.02, yb + C.DINING_DOOR_H - 0.06, C.DINING_Z0, C.DINING_Z0 + 0.86, Parts.C_DARK_WOOD)
+	_add_door_x(0, yb, _floor_zones[0]["mid"], C.DINING_WALL_Z0, C.DINING_Z0, C.DINING_DOOR_X0, C.DINING_DOOR_X1, 1.0, Parts.C_DARK_WOOD, C.DINING_DOOR_H, true, C.DINING_STAIR_SIGN)
 	for dx in [C.DINING_DOOR_X0 + 0.02, C.DINING_DOOR_X1 - 0.02]:
 		gm.add_box("flat", dx - 0.07, dx + 0.07, yb + 1.0, yb + 1.05, C.DINING_Z0 + 0.72, C.DINING_Z0 + 0.81, Parts.C_STEEL)
 	gm.add_box("flat", 0.0, 1.2, yb + 2.46, yb + 2.76, C.DINING_WALL_Z0 - 0.025, C.DINING_WALL_Z0, C_PLAQUE)
@@ -889,7 +1149,7 @@ func _build_upper(level: int, yb: float) -> void:
 		var z0 := C.south_bay_z0(i)
 		var zc := z0 + 3.5
 		Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-		Parts.open_leaf_z(gs, C.WEST_ROOM_X1, -1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+		_add_door_z(level, yb, _floor_zones[level][_zone_key(zc)], C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, -1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, str(level * 100 + i + 1))
 		gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
 		_sign(_floor_zones[level][_zone_key(zc)], str(level * 100 + i + 1), Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, zc), 90.0)
 		stats["room_numbers"] += 1
@@ -911,7 +1171,7 @@ func _build_upper(level: int, yb: float) -> void:
 		var z0 := C.south_bay_z0(i)
 		var zc := z0 + 3.5
 		Parts.door_frame_z(gs, C.CORRIDOR_X1, C.EAST_ROOM_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-		Parts.open_leaf_z(gs, C.EAST_ROOM_X0, 1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+		_add_door_z(level, yb, _floor_zones[level][_zone_key(zc)], C.CORRIDOR_X1, C.EAST_ROOM_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, 1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, str(level * 100 + C.SOUTH_BAYS + i + 2))
 		gs.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
 		_sign(_floor_zones[level][_zone_key(zc)], str(level * 100 + C.SOUTH_BAYS + i + 2), Vector3(C.CORRIDOR_X1 - 0.03, yb + 2.43, zc), -90.0)
 		stats["room_numbers"] += 1
@@ -953,7 +1213,7 @@ func _build_upper(level: int, yb: float) -> void:
 			_add_box_col(g, "white", C.WEST_ROOM_X0, C.WEST_ROOM_X1, yb, y1, z0 - C.DORM_PARTITION, z0)
 		if i == 0:
 			Parts.door_frame_z(g, C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-			Parts.open_leaf_z(g, C.WEST_ROOM_X1, -1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+			_add_door_z(level, yb, _floor_zones[level]["north"], C.WEST_ROOM_X1, C.CORRIDOR_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, -1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, str(level * 100 + 7))
 			g.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
 			_sign(_floor_zones[level]["north"], str(level * 100 + 7), Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, zc), 90.0)
 			stats["room_numbers"] += 1
@@ -985,7 +1245,7 @@ func _build_upper(level: int, yb: float) -> void:
 			_add_box_col(g, "white", C.EAST_ROOM_X0, C.EAST_ROOM_X1, yb, y1, z0 - C.DORM_PARTITION, z0)
 		if i == 0:
 			Parts.door_frame_z(g, C.CORRIDOR_X1, C.EAST_ROOM_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-			Parts.open_leaf_z(g, C.EAST_ROOM_X0, 1.0, zc - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+			_add_door_z(level, yb, _floor_zones[level]["north"], C.CORRIDOR_X1, C.EAST_ROOM_X0, zc - C.DOOR_W * 0.5, zc + C.DOOR_W * 0.5, 1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, str(level * 100 + 14))
 			g.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, zc - 0.30, zc + 0.30, C_PLAQUE)
 			_sign(_floor_zones[level]["north"], str(level * 100 + 14), Vector3(C.CORRIDOR_X1 - 0.03, yb + 2.43, zc), -90.0)
 			stats["room_numbers"] += 1
@@ -1027,13 +1287,13 @@ func _build_upper(level: int, yb: float) -> void:
 	Parts.wall_z(gs, "tile_white", C.WEST_ROOM_X1, C.CORRIDOR_X0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, y1,
 		[[bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, yb, yb + C.DOOR_H]], "tile_white", C.WAINSCOT_H, yb)
 	Parts.door_frame_z(gs, C.WEST_ROOM_X1, C.CORRIDOR_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-	Parts.open_leaf_z(gs, C.WEST_ROOM_X1, -1.0, bz - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+	_add_door_z(level, yb, _floor_zones[level]["south"], C.WEST_ROOM_X1, C.CORRIDOR_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, -1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, C.ANNEX_SIGN_BATH)
 	gs.add_box("flat", C.CORRIDOR_X0, C.CORRIDOR_X0 + 0.02, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, C_PLAQUE)
 	_sign(_floor_zones[level]["south"], C.ANNEX_SIGN_BATH, Vector3(C.CORRIDOR_X0 + 0.03, yb + 2.43, bz), 90.0)
 	Parts.wall_z(gs, "tile_white", C.CORRIDOR_X1, C.EAST_ROOM_X0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, y1,
 		[[bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, yb, yb + C.DOOR_H]], "tile_white", C.WAINSCOT_H, yb)
 	Parts.door_frame_z(gs, C.CORRIDOR_X1, C.EAST_ROOM_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, C.DOOR_H, Parts.C_DARK_WOOD, yb)
-	Parts.open_leaf_z(gs, C.EAST_ROOM_X0, 1.0, bz - C.DOOR_W * 0.5, 0.85, C.DOOR_H - 0.06, Parts.C_DARK_WOOD, yb)
+	_add_door_z(level, yb, _floor_zones[level]["south"], C.CORRIDOR_X1, C.EAST_ROOM_X0, bz - C.DOOR_W * 0.5, bz + C.DOOR_W * 0.5, 1.0, Parts.C_DARK_WOOD, C.DOOR_H, false, C.ANNEX_SIGN_WC)
 	gs.add_box("flat", C.CORRIDOR_X1 - 0.02, C.CORRIDOR_X1, yb + 2.30, yb + 2.56, bz - 0.62, bz + 0.62, C_PLAQUE)
 	_sign(_floor_zones[level]["south"], C.ANNEX_SIGN_WC, Vector3(C.CORRIDOR_X1 - 0.03, yb + 2.43, bz), -90.0)
 	# banyo: 2 lavabo + 2 duş kabini
@@ -1050,9 +1310,15 @@ func _build_upper(level: int, yb: float) -> void:
 		_add_box_col(gs, "flat", wx - 0.05, wx + 0.5, yb, yb + 1.9, C.ANNEX_Z_IN0 + 0.95, C.ANNEX_Z_IN0 + 1.0, Color(0.80, 0.86, 0.88))
 	_furn_add("counter_basin", level, -0.6, Vector3(C.ANNEX_X_IN1 - 0.27, yb, -0.6), 180.0)
 	_furn_add("ceil_lamp", level, -1.0, Vector3(3.4, yb + C.CLEAR_HEIGHT - 0.01, -1.7), 0.0)
-	# ek blok süpürgelikleri
+	# ek blok süpürgelikleri (koridor + banyo/tuvalet odaları)
 	_skirt_z(gs, C.CORRIDOR_X0, 1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
 	_skirt_z(gs, C.CORRIDOR_X1, -1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
+	_skirt_z(gs, C.WEST_ROOM_X1, -1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
+	_skirt_z(gs, C.EAST_ROOM_X0, 1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb, [[bz - 0.57, bz + 0.57]])
+	_skirt_z(gs, C.ANNEX_X_IN0, 1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb)
+	_skirt_z(gs, C.ANNEX_X_IN1, -1.0, C.ANNEX_Z_IN0, C.Z_S_IN, yb)
+	_skirt_x(gs, C.ANNEX_Z_IN0, 1.0, C.ANNEX_X_IN0, C.WEST_ROOM_X1, yb)
+	_skirt_x(gs, C.ANNEX_Z_IN0, 1.0, C.EAST_ROOM_X0, C.ANNEX_X_IN1, yb)
 
 	# --- Koridor ortak eşyaları + lambalar ---
 	_furnish_corridor_common(level, yb, [7.425, 14.675, 21.925, 29.175, 36.425, 57.0, 64.25, 71.5, 78.75], 1.15)
@@ -1073,8 +1339,7 @@ func _double_door(g: PansiyonGeometry, level: int, yb: float, wall_x0: float, wa
 	var u0 := zc - C.DOUBLE_DOOR_W * 0.5
 	var u1 := zc + C.DOUBLE_DOOR_W * 0.5
 	Parts.door_frame_z(g, wall_x0, wall_x1, u0, u1, C.DOOR_H, color, yb)
-	Parts.open_leaf_z(g, open_face_x, open_sign, u0, 0.86, C.DOOR_H - 0.06, color, yb)
-	Parts.open_leaf_z(g, open_face_x, open_sign, u1, 0.86, C.DOOR_H - 0.06, color, yb)
+	_add_door_z(level, yb, sign_parent, wall_x0, wall_x1, u0, u1, open_sign, color, C.DOOR_H, true, text)
 	g.add_box("flat", plaque_x0, plaque_x1, yb + 2.30, yb + 2.56, zc - 0.72, zc + 0.72, C_PLAQUE)
 	_sign(sign_parent, text, Vector3(sign_x, yb + 2.43, zc), sign_yaw)
 

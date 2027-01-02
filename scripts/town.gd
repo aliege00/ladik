@@ -72,9 +72,15 @@ func _build_buildings() -> void:
 		add_child(wall_mi)
 
 		var roof_mat := StandardMaterial3D.new()
-		roof_mat.albedo_color = Color(0.9, 0.93, 0.97)  # karla kaplı çatı
+		roof_mat.albedo_color = Color.WHITE  # karla kaplı çatı (PBR kar dokusu)
+		roof_mat.albedo_texture = load("res://assets/textures/pansiyon/snow.png") as Texture2D
+		roof_mat.normal_enabled = true
+		roof_mat.normal_texture = load("res://assets/textures/pansiyon/snow_n.png") as Texture2D
+		roof_mat.roughness_texture = load("res://assets/textures/pansiyon/snow_r.png") as Texture2D
+		roof_mat.roughness = 1.0
+		roof_mat.uv1_scale = Vector3(0.25, 0.25, 1.0)
+		roof_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		roof_mat.roughness = 0.95
 		st_roof.generate_normals()
 		var roof_mesh := st_roof.commit()
 		var roof_mi := MeshInstance3D.new()
@@ -292,11 +298,7 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 		out: Vector3, color: Color) -> void:
 	st.set_color(color)
-	if (b - a).cross(c - a).dot(out) >= 0.0:
-		st.add_vertex(a)
-		st.add_vertex(b)
-		st.add_vertex(c)
-	else:
-		st.add_vertex(a)
-		st.add_vertex(c)
-		st.add_vertex(b)
+	var pts := [a, b, c] if (b - a).cross(c - a).dot(out) >= 0.0 else [a, c, b]
+	for p in pts:
+		st.set_uv(Vector2(p.x, p.z))
+		st.add_vertex(p)
