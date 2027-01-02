@@ -14,6 +14,8 @@ var time_of_day := GameConfig.START_TIME
 var _snow_amount := 0
 var _pansiyon: Node = null
 var _inside_cache := false
+## Hikâye sahnesi kapalı bir mekândayken (minibüs içi) kar yağdırmamak için.
+var snow_shelter := false
 
 
 func _ready() -> void:
@@ -39,7 +41,7 @@ func _process(_delta: float) -> void:
 	snow.global_position = player.global_position + Vector3(0.0, GameConfig.SNOW_SPAWN_HEIGHT, 0.0)
 	# Pansiyonun içinde kar yağmaz ve sis olmaz.
 	var inside: bool = _pansiyon != null and _pansiyon.is_inside(player.global_position)
-	snow.emitting = _snow_amount > 0 and not inside
+	snow.emitting = _snow_amount > 0 and not inside and not snow_shelter
 	if inside != _inside_cache:
 		_inside_cache = inside
 		world_env.environment.fog_enabled = not inside

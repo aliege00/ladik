@@ -70,8 +70,8 @@ Kaynak istek (olduğu gibi kaydedildi):
 
 ## Uygulama sırası
 
-- [x] Sahne 0 — Sistemler
-- [ ] Sahne 1 — Servis
+- [x] Sahne 0 — Sistemler (onaylandı)
+- [x] Sahne 1 — Servis (onay bekliyor)
 - [ ] Sahne 2 — Yürüyüş
 - [ ] Sahne 3 — Giriş
 - [ ] Sahne 4 — Yemekhane
@@ -85,7 +85,7 @@ Her sahne tamamlanınca `main` dalına push edilir ve onay beklenir.
 
 ## Uygulama notları
 
-### Sahne 0 — Sistemler (tamamlandı, onay bekliyor)
+### Sahne 0 — Sistemler (tamamlandı, onaylandı)
 - **GameState** (`scripts/game_state.gd`, autoload): `scene_id`, `day`, `flags`; `set_flag/get_flag/has_flag/clear_flag`; `save_game/load_game/has_save/delete_save` (JSON, `user://gun1_save.json`).
 - **Tetik alanı** (`scripts/trigger_area.gd`): `StoryTrigger`, oyuncu içeri girince bir kez `activated(id)` sinyali verir.
 - **Etkileşim düğmesi** (`scripts/story_interaction.gd` + `StoryUI`): yakında `StoryInteraction` alanı görünür; tek basma veya `hold_seconds` ile basılı tutma (Sahne 8 için hazır).
@@ -98,4 +98,16 @@ Her sahne tamamlanınca `main` dalına push edilir ve onay beklenir.
 - **Doğrulama**: yeni test 62 kontrol / 0 hata; Aşama C gerileme testi 0 hata. Headless açılış hatasız.
 - **Doğrulanamayanlar**: Seslerin kulakla dinlenmesi, telefon/altyazı/test menüsünün telefonda görsel yerleşimi ve dokunma, 30 FPS, APK.
 
-Sonraki adım: Sahne 1 — Servis.
+
+### Sahne 1 — Servis (tamamlandı, onay bekliyor)
+- **Kurulum**: Sahne Pansiyon'dan uzakta, boşlukta (dünya y=140) kurulur: kar kaplı durak zemini, minibüs içi (koltuklar, direksiyon, gösterge, kayan sağ kapı, tavan ışığı), durak tabelası. Akşam + karlı hava; minibüs içinde kar yağmaz (`Weather.snow_shelter`).
+- **Yolculuk (12 sn)**: Oyuncu yalnızca etrafa bakar; yürüme kilitli (`player.move_locked`). Sesler: motor üğultusu (3D döngü), kısık radyo cızırtısı (3D döngü), her 1.7 sn silecek sesi. Altyazı: karlı akşam servisi + silecek/radyo.
+- **Telefon**: `Anne — Vardın mı?` mesajı, durum `Gönderilemiyor`; ağ `SİNYAL YOK`, pil 41. Durakta telefon titrer (`phone_buzz`).
+- **Durak**: Süre bitince motor kısılır, `van_door` sesi çalar, sağ kapı 0.7 sn'de kayarak açılır, altyazı: “Durak. Kapı açılıyor.” + telefon; yürüme açılır.
+- **İniş**: Kapıdan çıkıp durak zeminine girince çıkış tetiği (`scene1_exit`) çalışır: servis 4.5 sn'de 46 m ileri gidip uzaklaşır, motor/radyo kısılıp durur; arka camda koyu bir figür (soluk yüz) oyuncuya bakar. Altyazı: “Servis uzaklaşıyor...” + “Arka camda biri sana bakıyor.”
+- **Bayraklar**: `scene1_stopped`, `scene1_exited`, `scene1_figure_seen`.
+- **Test menüsü**: `AVAILABLE_SCENES = [0, 1]`; Sahne 2-8 hâlâ “yakında” kilitli. Sahne 1'den Sahne 0'a geçişte döngüler, kar kalkanı ve hareket kilidi temizlenir.
+- **Doğrulama**: `.godot/test_gun1_s1.gd`: 48 kontrol, 0 hata; Sahne 0 testi ve Aşama C gerileme testi 0 hata; headless açılış temiz.
+- **Doğrulanamayanlar**: Minibüs içinin, kapının, figürün ve durağın görsel görünümü; seslerin kulakla dinlenmesi; telefon/dokunma; 30 FPS; APK.
+
+Sonraki adım: Sahne 2 — Yürüyüş.

@@ -5,6 +5,7 @@ extends CharacterBody3D
 @onready var camera_pivot: Node3D = $CameraPivot
 
 var _move_input := Vector2.ZERO
+var move_locked := false
 var _pitch := GameConfig.START_PITCH
 var spawn_position := GameConfig.SPAWN_POSITION
 var spawn_yaw := 0.0
@@ -49,8 +50,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GameConfig.GRAVITY * delta
 
+	# Kilitliyken (servis içi) yalnız bakılır, yürünmez.
+	var input := Vector2.ZERO if move_locked else _move_input
 	# Yön, kameranın baktığı yöne göre (oyuncunun kendi sağı/ilerisi).
-	var direction := transform.basis * Vector3(_move_input.x, 0.0, _move_input.y)
+	var direction := transform.basis * Vector3(input.x, 0.0, input.y)
 	direction.y = 0.0
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()

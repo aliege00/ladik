@@ -2,7 +2,7 @@
 
 Samsun / Ladik, karlı kış. Godot 4, GDScript, Android (Mobile renderer), hedef 30 FPS.
 
-> Durum: **Aşama A, B, C kodlandı. Gün 1 hikaye sahneleri başladı: Sahne 0 (Sistemler) tamamlandı, onay bekliyor; Sahne 1-8 sırada.** (Aşama 1 ve Aşama 2 kabul edildi.)
+> Durum: **Aşama A, B, C kodlandı. Gün 1 hikaye sahneleri başladı: Sahne 0 (Sistemler) onaylandı; Sahne 1 (Servis) tamamlandı, onay bekliyor; Sahne 2-8 sırada.** (Aşama 1 ve Aşama 2 kabul edildi.)
 > Godot sürümü: **4.8-stable** (kullanıcının sürümü). API'ler 4.8-stable belgeleri ve motor kaynağından doğrulandı; proje 4.8-stable ile headless çalıştırıldı.
 > Ekran yönü: **yatay**. Dağıtım: kod GitHub'da (depolama). Önce telefonda Godot editöründe açıp deneyeceksin; APK gerekirse PC'de Godot ile dışa aktarılacak (`export_presets.cfg` hazır).
 
@@ -100,7 +100,7 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Kabul:** Akpınar Fen Lisesi çevresi gerçek OSM/DEM verisiyle kurulu; bahçe, giriş yolu, lavabolar, kaldırım, direkler, çit, düz karlı çayır ve dağ silüeti görünür; diğer binalar kalın duvarlı, eğimli çatılı, bacalı, saçaklı, derin pencere/kapılı ve içlerine girilmez; Sabah/Akşam seçilebilir, Akşam mavi ay ışığı ve görünür yol; güneş/ay pencere boşluğundan içeri girer ve gölge düşürür; lambalar gerçek ışık verir ve açılıp kapanır; mesh başına 8 Omni/8 Spot sınırı korunur, lamba gölgesi en fazla 2 en yakın lambada; telefonda en az 30 FPS.
 
 ### Gün 1 — Sahne 0: Sistemler
-**Durum: kodlandı, headless test geçti (62 kontrol), onay bekliyor.**
+**Durum: kodlandı, headless test geçti (62 kontrol), kullanıcı onayladı.**
 - **Hikaye:** Okul adı **Yeşilpınar Fen Lisesi (kurgusal)**. İstek ve sıra: `docs/GUN1.md`. Sahneler sırayla yapılır; her sahneden sonra `main`e push edilir ve onay beklenir.
 - **GameState** (`scripts/game_state.gd`, autoload): sahne numarası, gün, bayraklar; `set_flag/get_flag/has_flag/clear_flag`; JSON kayıt (`user://gun1_save.json`) yap/yükle/sil.
 - **Tetik alanı** (`scripts/trigger_area.gd`): `StoryTrigger`, oyuncu girince bir kez sinyal verir.
@@ -114,6 +114,19 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 - **Doğrulama:** `.godot/test_gun1_s0.gd`: 62 kontrol, 0 hata (GameState kayıt, ses 2D/3D/döngü/tek korkutma, test menüsü, sahneden başlatma, yürüyerek tetik, etkileşim düğmesi, altyazı kuyruğu, telefon + galeri, kayıt/yükle/sil, 60 sn ipucu, serbest oyuna dönüş). Aşama C gerileme testi: 0 hata. Headless açılış temiz.
 - **Doğrulanamayanlar:** seslerin kulakla dinlenmesi; telefon/altyazı/menünün telefonda görsel yerleşimi ve dokunma; 30 FPS; APK.
 - **Kabul:** Sahne 0 sistemleri çalışır; test menüsünden başlatılır; 1-8 sıradaki adımlarda açılır.
+
+### Gün 1 — Sahne 1: Servis
+**Durum: kodlandı, headless test geçti (48 kontrol), onay bekliyor.**
+- **Kurulum** (`scripts/story_director.gd`): Sahne Pansiyon'dan uzakta, boşlukta (dünya y=140) kurulur: kar kaplı durak zemini, minibüs içi (koltuklar, direksiyon, gösterge, kayan sağ kapı, sıcak kabin ışığı, arka camda figür), durak tabelası. Akşam + karlı hava; minibüs içindeyken kar yağmaz (`Weather.snow_shelter`).
+- **Yolculuk (12 sn)**: Oyuncu yalnızca etrafa bakar; yürüme kilitli (`player.move_locked = true`), bakış açık. Sesler: motor üğultusu (3D döngü), kısık radyo cızırtısı (3D döngü), her 1.7 sn silecek sesi. Altyazı: karlı akşam servisi + silecek/radyo.
+- **Telefon**: `Anne — Vardın mı?`, durum `Gönderilemiyor`; ağ `SİNYAL YOK`, pil 41; durakta `phone_buzz`.
+- **Durak**: Süre bitince motor kısılır, `van_door` çalar, sağ kapı 0.7 sn'de kayarak açılır, altyazı “Durak. Kapı açılıyor.” + telefon; yürüme açılır.
+- **İniş**: Kapıdan çıkıp durak zeminine girince `scene1_exit` tetiği çalışır: servis 4.5 sn'de 46 m ileri gidip uzaklaşır, motor/radyo kısılıp durur; arka camda koyu bir figür (soluk yüz) oyuncuya bakar. Altyazı: “Servis uzaklaşıyor...” + “Arka camda biri sana bakıyor.”
+- **Bayraklar**: `scene1_stopped`, `scene1_exited`, `scene1_figure_seen`. Test menüsünde `AVAILABLE_SCENES = [0, 1]`; Sahne 2-8 “yakında” kilitli. Sahne 1'den Sahne 0'a geçişte döngüler, kar kalkanı ve hareket kilidi temizlenir.
+- **Doğrulama:** `.godot/test_gun1_s1.gd`: 48 kontrol, 0 hata (menü, başlatma, telefon mesajı, ses döngüleri, silecek, hareket kilidi + bakış, durakta kapı, yürüyerek çıkış, figür, servisin uzaklaşması, sahne değiştirme ve serbest oyuna dönüş). Sahne 0 testi ve Aşama C gerileme testi: 0 hata. Headless açılış temiz.
+- **Doğrulanamayanlar:** Minibüs içinin, kapının, figürün ve durağın görsel görünümü; seslerin kulakla dinlenmesi; telefonda dokunma; 30 FPS; APK.
+- **Telefonda test:** Test Menüsü → “Sahne 1 — Servis” → minibüs içindesin, kar yağmıyor → etrafa bak (yürüyemezsin) → motor, silecek, kısık radyo duyulur → sağ üst “Telefon” → Anne: “Vardın mı?” — “Gönderilemiyor” → ~12 sn sonra kapı sesi, kapı açılır → sağa yürüyüp kapıdan çık → servis uzaklaşır, arka camda biri var → altyazılar → Test Menüsü → “Sahneyi bitir” → serbest oyun geri gelir.
+- **Kabul:** Sahne 1 test menüsünden başlar; oyuncu servis içinde yalnız bakabilir; motor/silecek/radyo sesleri; durakta kapı açılır; inince servis uzaklaşır ve arka camda figür görünür; telefonda Anne mesajı gönderilemiyor.
 
 ### Aşama 4 — Açlık, susuzluk, envanter, kayıt
 - **Yapılacak:** açlık ve susuzluk değerleri, eşya toplama (odun, yiyecek, su), envanter arayüzü, soba yakıtı envanterden; kayıt sistemi: `user://ladik_save.json`, geçici dosyaya yaz → yeniden adlandır, `version` alanı, arka plana geçince kaydet, açılışta yükle.
@@ -154,3 +167,4 @@ Her aşama sonunda: değişen dosyalar listesi, PLAN.md güncellemesi, telefonda
 | 2027-01-02 | Aşama B (pansiyon etkileşim, PBR, gerçek detay): 56 kapı ve 109 pencere `AnimatableBody3D` kanat + `PansiyonInteractable` ile menteşeden dönüyor; kapılar kapalı başlar, ekranın sağ altındaki "Kapıyı Aç/Kapat" veya "Pencereyi Aç/Kapat" düğmesiyle açılır/kapanır (çift kapılarda iki kanat birlikte). Görsel ve çarpışma aynı kanatta hareket eder; açık kanatlar geçişi engellemez. Dış cephe tuğla, iç sıva, karo/fayans/ahşap/mermer/damalı/kar yüzeylerine `tools/gen_pansiyon_pbr.py` ile üretilen CC0 512x512 albedo + normal + roughness dokuları eklendi; arazi ve kent çatıları kar PBR kullanır. Gerçek geometri: 109 iç pervaz + denizlik, 8 saçak, süpürgelikler (210 parça; ek blok banyo/tuvalet dahil). Yatak/dolap/kabin düzeni korundu (168/224/28). Headless test: 165 etkileşimin tamamında kapalıyken ışın kendi kanadına çarpıyor, açıkken çarpışma merkezi >0.2 m hareket edip ışın geçiyor; 56 kapının tamamı açıkken gerçek `CharacterBody3D` ile oda kapıları, çift kapılar, giriş, ek blok, merdivenler ve doğuştan dışarı uçtan uca yürüme; UI düğmesi kapı/pencere metinleri; PBR doku boyutu ≤512 ve normal/roughness bağlantısı; 0 hata. |
 | 2027-01-02 | Aşama C: alan Akpınar Fen Lisesi (40.93720, 35.90010; Ladik merkezine 2,67 km) olarak değiştirildi; OSM 47 bina/13 yol, Copernicus DEM 1200x1200 m; 46 bina (1 çakışan çıkarıldı) kalın duvar/eğimli çatı/baca/saçak/derin pencere-kapı ile bina başına ayrı mesh ve kapalı iç; 216 ağaç, 54 m giriş yolu + kaldırım, 8 lavabo, 8 direk, 20 çit; Sabah/Akşam, mavi ay ışığı, açık gölge, 154+8 lamba için 6 Omni + 2 Spot havuzu (en fazla 2 gölge); headless 68 kontrol + Aşama B 0 hata. Aralık verisi (Pansiyon mesh'leri bölge bölge, oda oda değil) ve görsel/FPS doğrulanamadı. |
 | 2027-01-02 | Gün 1 başladı (Yeşilpınar Fen Lisesi, kurgusal): istek `docs/GUN1.md`; Sahne 0 sistemleri (GameState, StoryTrigger, StoryInteraction, SubtitleManager, PhoneUI, SoundManager CC0 + 17 üretilmiş ses, IdleHint 60 sn, StoryUI test menüsü) eklendi; test 62/0, Aşama C 0 hata; görsel/dokunma/ses dinleme/FPS doğrulanamadı. |
+| 2027-01-02 | Sahne 0 kullanıcı onayladı. Sahne 1 (Servis): minibüs içi + durak boşlukta (y=140) kuruldu; yolculukta hareket kilidi (`player.move_locked`), motor/radyo döngüleri, silecek sesi, kapı kayması, çıkış tetiği, uzaklaşan servis ve arka cam figürü; telefon Anne mesajı gönderilemiyor. Test 48/0; Sahne 0 ve Aşama C 0 hata; görsel/ses/dokunma/FPS/APK doğrulanamadı. |

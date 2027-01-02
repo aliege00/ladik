@@ -4,9 +4,9 @@ Samsun / Ladik'ta karlı kış hayatta kalma oyunu. Godot **4.8-stable**, GDScri
 
 - Plan ve aşama durumu: [PLAN.md](PLAN.md)
 
-## Şu anki durum: Aşama C + Gün 1 (Sahne 0 — Sistemler)
+## Şu anki durum: Aşama C + Gün 1 (Sahne 0–1 — Sistemler + Servis)
 
-**Gün 1 / Yeşilpınar Fen Lisesi (kurgusal)** hikaye sahneleri başladı. Şu an **Sahne 0 — Sistemler** var: GameState (sahne, bayraklar, kayıt), tetik alanı, etkileşim düğmesi, altyazı, telefon ekranı, 3D/2D ses yöneticisi (CC0 sesler), 60 sn ses ipucu ve test menüsü. Oyun içinde üst ortadaki **"Test Menüsü"** düğmesiyle Sahne 0 başlatılır; Sahne 1-8 sırayla eklenecek. Ayrıntı: `docs/GUN1.md`.
+**Gün 1 / Yeşilpınar Fen Lisesi (kurgusal)** hikaye sahneleri başladı. Şu an **Sahne 0 — Sistemler** (GameState, tetik alanı, etkileşim düğmesi, altyazı, telefon, ses yöneticisi, 60 sn ipucu, test menüsü) ve **Sahne 1 — Servis** (karlı akşamda minibüs içi; motor, silecek, kısık radyo; durakta kapı açılır, servis uzaklaşır, arka camda bir figür; telefon: Anne "Vardın mı?" — gönderilemiyor) var. Oyun içinde üst ortadaki **"Test Menüsü"** düğmesiyle Sahne 0 veya 1 başlatılır; Sahne 2-8 sırayla eklenecek. Ayrıntı: `docs/GUN1.md`.
 
 
 Arayüz pikselli kar/kış temalı: Pixelify Sans yazı tipi (SIL Open Font License, `assets/fonts/OFL.txt`), buz mavisi paneller, ısı çubuğu ve soğukta ekran kenarında don çerçevesi.
@@ -49,7 +49,7 @@ Tüm oynanış değerleri tek dosyada: `scripts/game_config.gd`.
 | Sağ üstteki "Hava" düğmesi | Hava durumunu değiştirir: Açık → Karlı → Tipi |
 | Sağ üstteki "Sabah/Akşam" düğmesi | Zamanı değiştirir; Akşam mavi ay ışığı ve lambalar açık başlar |
 | Sağ üstteki "Lambalar" düğmesi | Gerçek tavan ve direk lambalarını açar/kapatır |
-| Üst ortadaki "Test Menüsü" düğmesi | Gün 1 sahnelerini ve sistem testlerini açar (şu an Sahne 0 açık) |
+| Üst ortadaki "Test Menüsü" düğmesi | Gün 1 sahnelerini ve sistem testlerini açar (şu an Sahne 0 ve 1 açık) |
 | Sahnede "Telefon" düğmesi | Telefon ekranını açar/kapatır |
 | Sahnede sağ alttaki etkileşim düğmesi | Yakındaki tetik/etkileşim noktasını kullanır |
 | Kapı/pencere yanında "Kapıyı/Pencereyi Aç/Kapat" | Menteşeli kapı/pencere kanadını açar/kapatır (çarpışma da döner) |
